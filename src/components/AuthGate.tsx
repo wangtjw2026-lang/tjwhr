@@ -2,16 +2,12 @@ import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  CalendarCheck2,
   CheckCircle2,
   Clock,
-  FileCheck2,
   KeyRound,
   Loader2,
   Lock,
   Mail,
-  ShieldCheck,
-  Sparkles,
   UserCheck,
   UserPlus,
 } from 'lucide-react';
@@ -279,110 +275,188 @@ export const AuthGate: React.FC<AuthGateProps> = ({
     setConfirmPassword('');
   };
 
+  const inputClass =
+    'w-full px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15 focus:border-[#C8102E] transition-colors';
+
+  const compactInputClass =
+    'w-full px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15 focus:border-[#C8102E] transition-colors';
+
+  const primaryButtonClass =
+    'w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#C8102E] hover:bg-[#A00D24] disabled:opacity-60 rounded-xl transition-colors cursor-pointer';
+
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
-      {/* Left Enterprise Overview Column */}
-      <div className="lg:w-7/12 bg-slate-900 text-slate-100 p-8 sm:p-12 lg:p-16 flex flex-col justify-between">
-        <div>
-          <div className="font-display text-xl font-bold tracking-tight text-white">
-            TJW HR - Recruitment
+    <div className="min-h-screen bg-white flex flex-col lg:flex-row">
+      {/* Left Executive Corporate Branding Panel */}
+      <aside className="lg:w-6/12 xl:w-7/12 bg-gradient-to-br from-[#141824] via-[#111520] to-[#231018] text-white flex flex-col justify-between relative overflow-hidden">
+        {/* Top Crimson Brand Accent Bar */}
+        <div
+          className="h-1 w-full bg-gradient-to-r from-[#C8102E] via-[#E11D48] to-[#881337] relative z-10"
+          aria-hidden="true"
+        />
+
+        {/* Subtle Architectural Background Geometry */}
+        <svg
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-100"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <defs>
+            <pattern id="tjw-subtle-grid" width="48" height="48" patternUnits="userSpaceOnUse">
+              <path
+                d="M 48 0 L 0 0 0 48"
+                fill="none"
+                stroke="rgba(255,255,255,0.035)"
+                strokeWidth="1"
+              />
+            </pattern>
+            <radialGradient id="tjw-crimson-glow" cx="85%" cy="90%" r="65%">
+              <stop offset="0%" stopColor="rgba(200,16,46,0.22)" />
+              <stop offset="55%" stopColor="rgba(200,16,46,0.06)" />
+              <stop offset="100%" stopColor="rgba(200,16,46,0)" />
+            </radialGradient>
+            <radialGradient id="tjw-top-glow" cx="15%" cy="12%" r="45%">
+              <stop offset="0%" stopColor="rgba(255,255,255,0.05)" />
+              <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+            </radialGradient>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#tjw-subtle-grid)" />
+          <rect width="100%" height="100%" fill="url(#tjw-crimson-glow)" />
+          <rect width="100%" height="100%" fill="url(#tjw-top-glow)" />
+          <circle
+            cx="88%"
+            cy="88%"
+            r="260"
+            fill="none"
+            stroke="rgba(200,16,46,0.16)"
+            strokeWidth="1"
+          />
+          <circle
+            cx="88%"
+            cy="88%"
+            r="360"
+            fill="none"
+            stroke="rgba(255,255,255,0.045)"
+            strokeWidth="1"
+          />
+        </svg>
+
+        {/* Main Brand Content */}
+        <div className="relative z-10 flex-1 flex flex-col justify-between px-8 py-10 sm:px-14 lg:px-16 xl:px-20 lg:py-14">
+          {/* Top Brand Lockup */}
+          <div className="flex items-center gap-4">
+            <div className="bg-white rounded-2xl p-2.5 shadow-lg shadow-black/25 ring-1 ring-white/15 shrink-0">
+              <img
+                src="/tjw-logo.png"
+                alt="TJW Logo"
+                referrerPolicy="no-referrer"
+                className="h-12 w-auto object-contain"
+              />
+            </div>
+            <div>
+              <div className="font-display text-base font-semibold tracking-tight text-white">
+                TJW
+              </div>
+              <div className="text-xs text-slate-400 mt-0.5">
+                Since 1974 · People &amp; Talent
+              </div>
+            </div>
           </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Enterprise Recruitment Management System · Self-Hosted Express + SQLite
-          </p>
 
-          <h1 className="font-display text-3xl sm:text-4xl font-bold text-white mt-12 max-w-xl leading-tight [text-wrap:balance]">
-            Complete 15-stage hiring lifecycle built for Malaysian HR teams.
-          </h1>
-          <p className="text-slate-300 text-base mt-4 max-w-xl leading-relaxed">
-            Manage JobStreet and Email candidate intake, server-side Gemini AI resume scoring,
-            Candidate Self-Service Portal assessments, SPM/UEC/Degree verification, atomic SQLite
-            interview booking, and MYR offers with protected cloud and disk storage.
-          </p>
+          {/* Center Hero Statement & Plain-Language Overview */}
+          <div className="my-12 lg:my-14 max-w-xl">
+            <p className="text-xs font-medium tracking-wide text-rose-300/90">
+              Human Resources Portal
+            </p>
 
-          <div className="grid sm:grid-cols-2 gap-6 mt-12 pt-8 border-t border-slate-800 max-w-2xl">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <Sparkles className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>AI Resume Parsing &amp; Duplicate Guard</span>
+            <h1 className="font-display text-3xl sm:text-4xl xl:text-[42px] font-semibold tracking-tight text-white mt-3 leading-[1.14] [text-wrap:balance]">
+              TJW HR - Recruitment
+            </h1>
+
+            <p className="text-base text-slate-300/90 mt-4 max-w-md leading-relaxed">
+              Internal recruitment workspace for hiring managers and HR.
+            </p>
+
+            <div className="w-12 h-0.5 bg-[#C8102E] mt-8" aria-hidden="true" />
+
+            <div className="grid sm:grid-cols-3 gap-6 mt-8">
+              <div>
+                <div className="font-mono tabular-nums text-xs font-medium text-rose-400">
+                  01
+                </div>
+                <div className="text-sm font-medium text-white mt-1.5">
+                  Candidate Review
+                </div>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Review applications, resumes, and shortlists across departments.
+                </p>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Extracts Malaysian qualifications (SPM, UEC, CGPA), experience, skills, and 0–100% job-fit match scores via backend Gemini API.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <FileCheck2 className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>Candidate Portal &amp; Protected File Storage</span>
+
+              <div>
+                <div className="font-mono tabular-nums text-xs font-medium text-rose-400">
+                  02
+                </div>
+                <div className="text-sm font-medium text-white mt-1.5">
+                  Interviews
+                </div>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Coordinate candidate forms, documents, and panel schedules.
+                </p>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Auto-dispatches Candidate Self-Service Portal invitations for required online forms, assessments, and protected academic certificate uploads.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <CalendarCheck2 className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>Atomic SQLite Slot Transactions</span>
+
+              <div>
+                <div className="font-mono tabular-nums text-xs font-medium text-rose-400">
+                  03
+                </div>
+                <div className="text-sm font-medium text-white mt-1.5">
+                  Hiring &amp; Offers
+                </div>
+                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  Record panel feedback, issue offers, and track onboarding.
+                </p>
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                WAL-mode SQLite transactions enforce slot capacity limits atomically to guarantee zero double-booking.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <ShieldCheck className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>Admin-Approved RBAC, 2FA Lock &amp; PDPA Session Timeout</span>
-              </div>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Administrator-approved staff onboarding, locked 2FA governance (admin approval required to change), 10-minute idle auto-logout, and immutable SQLite audit trails.
-              </p>
             </div>
           </div>
-        </div>
 
-        <div className="pt-10 mt-10 border-t border-slate-800 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-400">
-          <span>SQLite WAL Persistence</span>
-          <span aria-hidden="true">·</span>
-          <span>2FA Governance Lock</span>
-          <span aria-hidden="true">·</span>
-          <span>10-Min Idle PDPA Timeout</span>
-          <span aria-hidden="true">·</span>
-          <span>Tamper-Proof Audit Ledger</span>
+          {/* Minimal Corporate Footer */}
+          <footer className="pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>© 2026 TJW. All rights reserved.</span>
+            <span className="text-slate-500">Malaysia</span>
+          </footer>
         </div>
-      </div>
+      </aside>
 
       {/* Right Authentication / First-Run Setup / Staff Access Request Column */}
-      <div className="lg:w-5/12 flex items-center justify-center p-8 sm:p-12">
+      <main className="lg:w-6/12 xl:w-5/12 bg-white flex items-center justify-center p-8 sm:p-12 lg:p-16">
         <div className="w-full max-w-sm space-y-6">
           {checkingSetup ? (
             <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">
-              <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
-              <span>Checking workspace initialization...</span>
+              <Loader2 className="w-4 h-4 animate-spin text-[#C8102E]" />
+              <span>Preparing workspace...</span>
             </div>
           ) : needsSetup ? (
             <>
               <div>
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 mb-2">
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8102E] mb-2">
                   <UserCheck className="w-4 h-4" />
                   <span>First-Time Workspace Setup</span>
                 </div>
-                <h2 className="font-display text-2xl font-bold text-slate-900">
-                  Create Initial Administrator Account
+                <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+                  Create Administrator Account
                 </h2>
-                <p className="text-sm text-slate-600 mt-1.5">
-                  No staff accounts exist yet. Register your primary System Administrator account to unlock the recruitment workspace and approve incoming staff access requests.
+                <p className="text-sm text-slate-500 mt-1.5">
+                  Register your primary administrator account to set up the workspace and manage staff access.
                 </p>
               </div>
 
               {error && (
-                <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-md">
+                <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200/80 rounded-xl">
                   {error}
                 </div>
               )}
 
               <form onSubmit={handleInitialSetupSubmit} className="space-y-4">
                 <div>
-                  <label htmlFor="setup-name" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="setup-name" className="block text-xs font-medium text-slate-700 mb-1.5">
                     Full Name
                   </label>
                   <input
@@ -393,12 +467,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Enter your full name"
-                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className={inputClass}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="setup-email" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="setup-email" className="block text-xs font-medium text-slate-700 mb-1.5">
                     Work Email
                   </label>
                   <input
@@ -408,20 +482,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@yourcompany.com"
-                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    placeholder="name@tjwang.com.my"
+                    className={inputClass}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="setup-department" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="setup-department" className="block text-xs font-medium text-slate-700 mb-1.5">
                     Department
                   </label>
                   <select
                     id="setup-department"
                     value={department}
                     onChange={(e) => setDepartment(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className={inputClass}
                   >
                     {DEPARTMENTS.map((dept) => (
                       <option key={dept} value={dept}>
@@ -432,7 +506,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 </div>
 
                 <div>
-                  <label htmlFor="setup-password" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="setup-password" className="block text-xs font-medium text-slate-700 mb-1.5">
                     Password (min. 8 characters)
                   </label>
                   <input
@@ -444,12 +518,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Create a strong password"
-                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className={inputClass}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="setup-confirm-password" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="setup-confirm-password" className="block text-xs font-medium text-slate-700 mb-1.5">
                     Confirm Password
                   </label>
                   <input
@@ -461,16 +535,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className={inputClass}
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-md transition-colors cursor-pointer"
-                >
-                  <span>{loading ? 'Creating Administrator Account...' : 'Create Initial Administrator Account'}</span>
+                <button type="submit" disabled={loading} className={primaryButtonClass}>
+                  <span>{loading ? 'Creating Account...' : 'Create Administrator Account'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
@@ -481,26 +551,22 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 mb-3 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 mb-4 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Sign In</span>
+                  <span>Back to sign in</span>
                 </button>
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 mb-1.5 block">
-                  <UserPlus className="w-4 h-4" />
-                  <span>New Staff Onboarding</span>
-                </div>
-                <h2 className="font-display text-2xl font-bold text-slate-900">
+                <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
                   Request Staff Access
                 </h2>
-                <p className="text-sm text-slate-600 mt-1.5">
-                  Submit your details for System Administrator review. Pending accounts cannot sign in until explicitly approved.
+                <p className="text-sm text-slate-500 mt-1.5">
+                  Submit your details for administrator approval.
                 </p>
               </div>
 
               {requestSubmittedMsg && (
-                <div className="p-3.5 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md space-y-2">
-                  <div className="flex items-start gap-2 font-semibold">
+                <div className="p-3.5 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200/80 rounded-xl space-y-2">
+                  <div className="flex items-start gap-2 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                     <span>{requestSubmittedMsg}</span>
                   </div>
@@ -511,23 +577,23 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     <button
                       type="button"
                       onClick={() => switchMode('login')}
-                      className="text-xs font-semibold text-teal-800 hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-[#C8102E] hover:text-[#A00D24] hover:underline cursor-pointer"
                     >
-                      Return to Sign In
+                      Return to sign in
                     </button>
                   </div>
                 </div>
               )}
 
               {error && (
-                <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-md">
+                <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200/80 rounded-xl">
                   {error}
                 </div>
               )}
 
               <form onSubmit={handleAccessRequestSubmit} className="space-y-3.5">
                 <div>
-                  <label htmlFor="req-name" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="req-name" className="block text-xs font-medium text-slate-700 mb-1">
                     Full Name
                   </label>
                   <input
@@ -538,12 +604,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Enter your full name"
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className={compactInputClass}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="req-email" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="req-email" className="block text-xs font-medium text-slate-700 mb-1">
                     Work Email
                   </label>
                   <input
@@ -553,21 +619,21 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@yourcompany.com"
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    placeholder="name@tjwang.com.my"
+                    className={compactInputClass}
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label htmlFor="req-department" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="req-department" className="block text-xs font-medium text-slate-700 mb-1">
                       Department
                     </label>
                     <select
                       id="req-department"
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
-                      className="w-full px-2.5 py-2 text-xs bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      className="w-full px-3 py-2 text-xs text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15 focus:border-[#C8102E]"
                     >
                       {DEPARTMENTS.map((dept) => (
                         <option key={dept} value={dept}>
@@ -577,14 +643,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="req-role" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="req-role" className="block text-xs font-medium text-slate-700 mb-1">
                       Requested Role
                     </label>
                     <select
                       id="req-role"
                       value={requestedRole}
                       onChange={(e) => setRequestedRole(e.target.value as StaffRole)}
-                      className="w-full px-2.5 py-2 text-xs font-semibold bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      className="w-full px-3 py-2 text-xs font-medium text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15 focus:border-[#C8102E]"
                     >
                       <option value="manager">Hiring Manager (View Only)</option>
                       <option value="administrator">System Administrator</option>
@@ -592,19 +658,19 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-md border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-600 leading-relaxed space-y-1">
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-[11px] text-slate-600 leading-relaxed space-y-1">
                   <div>
                     <span className="font-semibold text-slate-800">{ROLE_META[requestedRole].title}:</span>{' '}
                     {ROLE_META[requestedRole].accessLimits}.
                   </div>
-                  <div className="flex items-center gap-1.5 text-slate-500 pt-1 border-t border-slate-100">
-                    <Lock className="w-3 h-3 text-teal-700 shrink-0" />
-                    <span>2FA (EMAIL_OTP) is enabled &amp; locked by default; only a System Administrator can approve changes.</span>
+                  <div className="flex items-center gap-1.5 text-slate-500 pt-1 border-t border-slate-200/60">
+                    <Lock className="w-3 h-3 text-[#C8102E] shrink-0" />
+                    <span>Protected with 2FA. Contact IT/Admin for access changes.</span>
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="req-password" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="req-password" className="block text-xs font-medium text-slate-700 mb-1">
                     Password (min. 8 characters)
                   </label>
                   <input
@@ -616,12 +682,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Create a secure password"
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className={compactInputClass}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="req-confirm-password" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="req-confirm-password" className="block text-xs font-medium text-slate-700 mb-1">
                     Confirm Password
                   </label>
                   <input
@@ -633,15 +699,11 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Re-enter password"
-                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className={compactInputClass}
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-md transition-colors cursor-pointer"
-                >
+                <button type="submit" disabled={loading} className={primaryButtonClass}>
                   <span>{loading ? 'Submitting Request...' : 'Submit Access Request'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
@@ -653,34 +715,34 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 <button
                   type="button"
                   onClick={() => switchMode('login')}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 mb-3 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-900 mb-4 cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Back to Sign In</span>
+                  <span>Back to sign in</span>
                 </button>
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 mb-1.5 block">
-                  <KeyRound className="w-4 h-4" />
-                  <span>Account Recovery</span>
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C8102E] mb-1.5">
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>Account recovery</span>
                 </div>
-                <h2 className="font-display text-2xl font-bold text-slate-900">
-                  Reset Your Password
+                <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+                  Reset your password
                 </h2>
-                <p className="text-sm text-slate-600 mt-1.5">
+                <p className="text-sm text-slate-500 mt-1.5">
                   {forgotStep === 'email'
-                    ? 'Enter your approved staff work email to receive a one-time 6-digit verification code.'
+                    ? 'Enter your TJW work email to receive a 6-digit verification code.'
                     : 'Enter the 6-digit code sent to your inbox and choose a new password.'}
                 </p>
               </div>
 
               {forgotInfoMsg && (
-                <div className="p-3.5 text-xs text-teal-900 bg-teal-50 border border-teal-200 rounded-md flex items-start gap-2">
-                  <Mail className="w-4 h-4 text-teal-700 shrink-0 mt-0.5" />
+                <div className="p-3.5 text-xs text-slate-700 bg-slate-50 border border-slate-200/80 rounded-xl flex items-start gap-2">
+                  <Mail className="w-4 h-4 text-[#C8102E] shrink-0 mt-0.5" />
                   <span>{forgotInfoMsg}</span>
                 </div>
               )}
 
               {error && (
-                <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-md">
+                <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200/80 rounded-xl">
                   {error}
                 </div>
               )}
@@ -688,7 +750,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               {forgotStep === 'email' ? (
                 <form onSubmit={handleForgotEmailSubmit} className="space-y-4">
                   <div>
-                    <label htmlFor="forgot-email" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="forgot-email" className="block text-xs font-medium text-slate-700 mb-1.5">
                       Work Email
                     </label>
                     <input
@@ -698,28 +760,24 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@yourcompany.com"
-                      className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      placeholder="name@tjwang.com.my"
+                      className={inputClass}
                     />
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-md transition-colors cursor-pointer"
-                  >
+                  <button type="submit" disabled={loading} className={primaryButtonClass}>
                     <span>{loading ? 'Sending Reset Code...' : 'Send 6-Digit Reset Code'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
 
-                  <div className="pt-2 text-center">
+                  <div className="pt-1 text-center">
                     <button
                       type="button"
                       onClick={() => {
                         setError(null);
                         setForgotStep('verify');
                       }}
-                      className="text-xs font-medium text-slate-600 hover:text-teal-700 cursor-pointer"
+                      className="text-xs font-medium text-slate-500 hover:text-[#C8102E] transition-colors cursor-pointer"
                     >
                       Already have a 6-digit code? Enter it now
                     </button>
@@ -729,7 +787,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                 <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label htmlFor="reset-email" className="block text-xs font-semibold text-slate-700">
+                      <label htmlFor="reset-email" className="block text-xs font-medium text-slate-700">
                         Work Email
                       </label>
                       <button
@@ -739,7 +797,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                           setForgotInfoMsg(null);
                           setForgotStep('email');
                         }}
-                        className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
+                        className="text-[11px] font-medium text-[#C8102E] hover:text-[#A00D24] cursor-pointer"
                       >
                         Change email
                       </button>
@@ -751,21 +809,21 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@yourcompany.com"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      placeholder="name@tjwang.com.my"
+                      className={compactInputClass}
                     />
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label htmlFor="reset-code" className="block text-xs font-semibold text-slate-700">
+                      <label htmlFor="reset-code" className="block text-xs font-medium text-slate-700">
                         6-Digit Verification Code
                       </label>
                       <button
                         type="button"
                         disabled={resendCooldown > 0 || loading}
                         onClick={handleResendCode}
-                        className="text-[11px] font-semibold text-teal-700 hover:text-teal-800 disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed"
+                        className="text-[11px] font-medium text-[#C8102E] hover:text-[#A00D24] disabled:text-slate-400 cursor-pointer disabled:cursor-not-allowed"
                       >
                         {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend code'}
                       </button>
@@ -781,12 +839,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       value={resetCode}
                       onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="000000"
-                      className="w-full px-3 py-2 text-base font-mono tracking-[0.35em] text-center bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      className="w-full px-3.5 py-2 text-base font-mono tracking-[0.35em] text-center text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15 focus:border-[#C8102E]"
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="reset-new-password" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="reset-new-password" className="block text-xs font-medium text-slate-700 mb-1">
                       New Password (min. 8 characters)
                     </label>
                     <input
@@ -799,12 +857,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="Create a new strong password"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      className={compactInputClass}
                     />
                   </div>
 
                   <div>
-                    <label htmlFor="reset-confirm-password" className="block text-xs font-semibold text-slate-700 mb-1">
+                    <label htmlFor="reset-confirm-password" className="block text-xs font-medium text-slate-700 mb-1">
                       Confirm New Password
                     </label>
                     <input
@@ -817,59 +875,55 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                       value={confirmNewPassword}
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
                       placeholder="Re-enter new password"
-                      className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                      className={compactInputClass}
                     />
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-md transition-colors cursor-pointer"
-                  >
+                  <button type="submit" disabled={loading} className={primaryButtonClass}>
                     <span>{loading ? 'Updating Password...' : 'Reset Password'}</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </form>
               )}
 
-              <div className="pt-3 border-t border-slate-200 text-[11px] text-slate-500 leading-relaxed">
-                Codes expire after 15 minutes and can only be used once. Resetting your password immediately signs out all previously active sessions.
+              <div className="pt-4 border-t border-slate-100 text-[11px] text-slate-500 leading-relaxed">
+                Codes expire after 15 minutes and can only be used once. Resetting your password signs out all active sessions.
               </div>
             </>
           ) : (
             <>
               <div>
-                <h2 className="font-display text-2xl font-bold text-slate-900">
-                  Sign in to HR Workspace
+                <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+                  Sign in
                 </h2>
-                <p className="text-sm text-slate-600 mt-1.5">
-                  Authenticate with your approved staff credentials to access candidate pipelines and PDPA-protected documents.
+                <p className="text-sm text-slate-500 mt-1.5">
+                  Use your TJW work account to continue.
                 </p>
               </div>
 
               {resetSuccessMsg && (
-                <div className="flex items-start gap-2.5 p-3 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md">
+                <div className="flex items-start gap-2.5 p-3 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200/80 rounded-xl">
                   <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                   <span>{resetSuccessMsg}</span>
                 </div>
               )}
 
               {sessionNotice && (
-                <div className="flex items-start gap-2.5 p-3 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-md">
+                <div className="flex items-start gap-2.5 p-3 text-xs text-amber-900 bg-amber-50 border border-amber-200/80 rounded-xl">
                   <Clock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                   <span>{sessionNotice}</span>
                 </div>
               )}
 
               {error && (
-                <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-md">
+                <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200/80 rounded-xl">
                   {error}
                 </div>
               )}
 
               <form onSubmit={handleLoginSubmit} className="space-y-4">
                 <div>
-                  <label htmlFor="login-email" className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label htmlFor="login-email" className="block text-xs font-medium text-slate-700 mb-1.5">
                     Work Email
                   </label>
                   <input
@@ -879,20 +933,20 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@yourcompany.com"
-                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    placeholder="name@tjwang.com.my"
+                    className={inputClass}
                   />
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="login-password" className="block text-xs font-medium text-slate-700">
                       Password
                     </label>
                     <button
                       type="button"
                       onClick={() => switchMode('forgot')}
-                      className="text-xs font-semibold text-teal-700 hover:text-teal-800 cursor-pointer"
+                      className="text-xs font-medium text-[#C8102E] hover:text-[#A00D24] transition-colors cursor-pointer"
                     >
                       Forgot password?
                     </button>
@@ -905,43 +959,38 @@ export const AuthGate: React.FC<AuthGateProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter password"
-                    className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
+                    className={inputClass}
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full inline-flex items-center justify-center gap-2.5 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-60 rounded-md transition-colors cursor-pointer"
-                >
-                  <span>{loading ? 'Authenticating...' : 'Sign In'}</span>
+                <button type="submit" disabled={loading} className={primaryButtonClass}>
+                  <span>{loading ? 'Signing in...' : 'Sign In'}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               </form>
 
-              <div className="pt-4 border-t border-slate-200 space-y-3 text-xs">
-                <div className="flex items-start gap-2 text-[11px] text-slate-500 leading-relaxed">
-                  <Lock className="w-3.5 h-3.5 text-teal-700 shrink-0 mt-0.5" />
-                  <span>
-                    All staff accounts have 2FA locked by policy. Any 2FA reset or change requires formal System Administrator approval.
-                  </span>
-                </div>
+              <div className="pt-5 border-t border-slate-100 space-y-3.5 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-slate-500">New HR or Hiring Manager staff?</span>
+                  <span className="text-slate-500">Need access?</span>
                   <button
                     type="button"
                     onClick={() => switchMode('request')}
-                    className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:text-teal-800 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 font-medium text-[#C8102E] hover:text-[#A00D24] transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     <span>Request Staff Access</span>
                   </button>
                 </div>
+
+                <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                  <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>Protected with 2FA. Contact IT/Admin for access changes.</span>
+                </div>
               </div>
             </>
           )}
         </div>
-      </div>
+      </main>
     </div>
   );
 };
