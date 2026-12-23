@@ -106,6 +106,15 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
   const [offerNote, setOfferNote] = useState('');
 
   useEffect(() => {
+    if (!isStandalone || typeof document === 'undefined') return;
+    const prevTitle = document.title;
+    document.title = 'TJW HR - Recruitment · Candidate Portal';
+    return () => {
+      document.title = prevTitle;
+    };
+  }, [isStandalone]);
+
+  useEffect(() => {
     if (publicToken) {
       setSelectedToken(publicToken);
       return;
@@ -274,12 +283,14 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
         {/* Top bar */}
         {isStandalone ? (
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#0F766E] text-white font-bold text-sm">
-                TF
-              </div>
+            <div className="flex items-center gap-3.5">
+              <img
+                src="/tjw-logo.png"
+                alt="TJW HR - Recruitment"
+                className="h-12 w-auto object-contain shrink-0"
+              />
               <div>
-                <div className="text-base font-bold text-[#0F172A]">TalentFlow MY · Candidate Portal</div>
+                <div className="text-base font-bold text-[#0F172A]">TJW HR - Recruitment · Candidate Portal</div>
                 <div className="text-xs text-[#64748B]">
                   Secure Token-Authenticated Self-Service Recruitment Portal
                 </div>
@@ -292,11 +303,18 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
           </div>
         ) : (
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
-            <div>
-              <h1 className="text-xl font-bold text-[#0F172A]">Candidate Self-Service Portal</h1>
-              <p className="text-xs text-[#64748B] mt-0.5">
-                Live preview powered by the public `/api/portal/:token` endpoint — candidates access their own URL directly without an HR login.
-              </p>
+            <div className="flex items-center gap-3">
+              <img
+                src="/tjw-logo.png"
+                alt="TJW HR - Recruitment"
+                className="h-11 w-auto object-contain shrink-0"
+              />
+              <div>
+                <h1 className="text-xl font-bold text-[#0F172A]">TJW HR - Recruitment · Candidate Portal</h1>
+                <p className="text-xs text-[#64748B] mt-0.5">
+                  Live preview powered by the public `/api/portal/:token` endpoint — candidates access their own URL directly without an HR login.
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <select

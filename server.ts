@@ -638,12 +638,13 @@ function getSmtpRuntimeConfig(): SmtpRuntimeConfig {
 
   // Google displays 16-char App Passwords with spaces ("xxxx xxxx xxxx xxxx"); strip spaces for Gmail SMTP
   const pass = isGmailHost ? rawPass.replace(/\s+/g, '') : rawPass;
+  const normalizedRawFrom = rawFrom.replace(/TalentFlow MY HR/gi, 'TJW HR - Recruitment');
   const from =
-    rawFrom && !/your-email@gmail\.com|hr@company\.com/i.test(rawFrom)
-      ? rawFrom
+    normalizedRawFrom && !/your-email@gmail\.com|hr@company\.com/i.test(normalizedRawFrom)
+      ? normalizedRawFrom
       : smtpUser
-        ? `TalentFlow MY HR <${smtpUser}>`
-        : 'TalentFlow MY HR <hr@company.com>';
+        ? `TJW HR - Recruitment <${smtpUser}>`
+        : 'TJW HR - Recruitment <hr@company.com>';
 
   if (!host) {
     return {
@@ -3130,18 +3131,19 @@ async function startServer() {
         return Number(info.lastInsertRowid);
       });
 
-      const subject = '[TalentFlow MY] Password Reset Verification Code';
+      const subject = '[TJW HR] Password Reset Verification Code';
       const emailBody = [
         `Hello ${userRow.name},`,
         '',
-        'We received a request to reset the password for your TalentFlow MY staff account.',
+        'We received a request to reset the password for your TJW HR staff account.',
         '',
         `Your 6-digit verification code is: ${resetCode}`,
         '',
         'This code expires in 15 minutes and can only be used once.',
         'If you did not request a password reset, you can safely ignore this email — your password will remain unchanged.',
         '',
-        '— TalentFlow MY Security',
+        'Best regards,',
+        'TJW Human Resource Team',
       ].join('\n');
 
       let deliveryStatus: 'SENT_SMTP' | 'SMTP_FAILED' = 'SMTP_FAILED';
@@ -4767,37 +4769,33 @@ async function startServer() {
           .run(nextStage, nextStatus, decision, remarks, id);
 
         if (decision === 'proceed') {
-          const formLinks = getFormLinksConfig();
-          const vakadLine = formLinks.vakad_url
-            ? `3. VAKAD Assessment (Online): ${formLinks.vakad_url}`
-            : '3. VAKAD Assessment: Not yet created (link coming soon — not required at this time)';
-
           await dispatchEmail({
             candidateId: id,
             candidateName: String(existing.full_name),
             recipientEmail: String(existing.email),
             templateType: 'shortlist_forms_disc',
-            subject: `[TalentFlow MY] Shortlisted for ${existing.position} — Complete Online Forms & Upload Academic Docs`,
+            subject: `[TJW HR] Shortlisted for ${existing.position} — Complete Online Forms & Upload Academic Docs`,
             bodyText: [
               `Dear ${existing.full_name},`,
               '',
-              `Congratulations! Your application for ${existing.position} (${existing.department}) has progressed to the next stage.`,
+              `Congratulations! Your application for ${existing.position} (${existing.department}) has progressed to the next stage. We kindly ask you to complete the following steps through your Candidate Self-Service Portal.`,
+              '',
+              `Candidate Self-Service Portal Link: ${portalUrl}`,
               '',
               'STEP 1 — Complete Online Forms & Assessments:',
-              `1. Employment Application Form (Mandatory): ${formLinks.application_form_url}`,
-              `2. DISC Assessment (Mandatory): ${formLinks.disc_url}`,
-              vakadLine,
+              'Please access and complete all required online forms and assessments directly via the Candidate Self-Service Portal link above.',
               '',
               'STEP 2 — Confirm Form Submission & Upload Academic Certificates via Candidate Self-Service Portal:',
-              `Candidate Self-Service Portal Link: ${portalUrl}`,
-              'Please tick the completion checkboxes after submitting the online forms above, and upload clear copies (PDF, PNG, JPG, WEBP, or DOCX) of:',
+              'Once you have completed the online forms, please return to the Candidate Self-Service Portal link above to confirm your submission by ticking the completion checkboxes and uploading clear copies (PDF, PNG, JPG, WEBP, or DOCX) of the following documents:',
               '- SPM Examination Results (Mandatory)',
               '- UEC Examination Results (If applicable)',
               '- University Degree Certificate (Mandatory)',
               '- University Academic Transcript (Mandatory)',
               '',
+              'Thank you for your time and cooperation. We look forward to reviewing your submission.',
+              '',
               'Best regards,',
-              'TalentFlow MY HR Recruitment Team',
+              'TJW Human Resource Team',
             ].join('\n'),
             stageTriggered: 5,
             triggeredBy: req.user!.email,
@@ -4811,8 +4809,8 @@ async function startServer() {
             candidateName: String(existing.full_name),
             recipientEmail: String(existing.email),
             templateType: 'rejection_notice',
-            subject: `Application Update — ${existing.position}`,
-            bodyText: `Dear ${existing.full_name},\n\nThank you for applying for the ${existing.position} position (${existing.department}). After careful review, we will not be moving forward at this stage.\n\nWe appreciate your interest and wish you every success.\n\nTalentFlow MY HR Team`,
+            subject: `[TJW HR] Application Update — ${existing.position}`,
+            bodyText: `Dear ${existing.full_name},\n\nThank you for applying for the ${existing.position} position (${existing.department}). After careful review, we will not be moving forward at this stage.\n\nWe appreciate your interest and wish you every success.\n\nBest regards,\nTJW Human Resource Team`,
             stageTriggered: 4,
             triggeredBy: req.user!.email,
             req,
@@ -4933,7 +4931,7 @@ async function startServer() {
               'Slots are reserved atomically on a first-come basis and you will receive an instant confirmation email upon booking.',
               '',
               'Best regards,',
-              'TalentFlow MY Recruitment Team',
+              'TJW Human Resource Team',
             ].join('\n'),
             stageTriggered: 9,
             triggeredBy: req.user!.email,
@@ -4947,8 +4945,8 @@ async function startServer() {
             candidateName: String(existing.full_name),
             recipientEmail: String(existing.email),
             templateType: 'rejection_notice',
-            subject: `Application Update — ${existing.position}`,
-            bodyText: `Dear ${existing.full_name},\n\nThank you for submitting your assessments and academic documents for ${existing.position}. After review, we will not be advancing to the interview stage at this time.\n\nBest wishes,\nTalentFlow MY HR Team`,
+            subject: `[TJW HR] Application Update — ${existing.position}`,
+            bodyText: `Dear ${existing.full_name},\n\nThank you for submitting your assessments and academic documents for ${existing.position}. After review, we will not be advancing to the interview stage at this time.\n\nBest regards,\nTJW Human Resource Team`,
             stageTriggered: 8,
             triggeredBy: req.user!.email,
             req,
@@ -4989,8 +4987,8 @@ async function startServer() {
             candidateName: String(existing.full_name),
             recipientEmail: String(existing.email),
             templateType: 'rejection_notice',
-            subject: `Interview Outcome — ${existing.position}`,
-            bodyText: `Dear ${existing.full_name},\n\nThank you for interviewing with our team for ${existing.position} (${existing.department}). While we appreciated meeting you, we have decided to proceed with another candidate at this time.\n\nWarm regards,\nTalentFlow MY HR Team`,
+            subject: `[TJW HR] Interview Outcome — ${existing.position}`,
+            bodyText: `Dear ${existing.full_name},\n\nThank you for interviewing with our team for ${existing.position} (${existing.department}). While we appreciated meeting you, we have decided to proceed with another candidate at this time.\n\nBest regards,\nTJW Human Resource Team`,
             stageTriggered: 12,
             triggeredBy: req.user!.email,
             req,
@@ -5252,8 +5250,8 @@ async function startServer() {
           'Candidate Self-Service Portal (Confirm form submission & upload SPM, UEC if applicable, Degree, and Transcript):',
           `${portalUrl}`,
           '',
-          'Thank you,',
-          'TalentFlow MY HR Team',
+          'Best regards,',
+          'TJW Human Resource Team',
         ].join('\n'),
         stageTriggered: 6,
         triggeredBy: req.user!.email,
@@ -5369,7 +5367,7 @@ async function startServer() {
             '',
             `Confirm submission & upload academic certificates (SPM, UEC if applicable, Degree, Transcript) via your Candidate Self-Service Portal: ${portalUrl}`,
             '',
-            'Regards,\nTalentFlow MY HR Team',
+            'Best regards,\nTJW Human Resource Team',
           ].join('\n'),
           stageTriggered: 6,
           triggeredBy: req.user!.email,
@@ -5490,7 +5488,7 @@ async function startServer() {
         candidateName: String(candidate.full_name),
         recipientEmail: String(candidate.email),
         templateType: 'employment_offer',
-        subject: `[Employment Offer] ${position} — TalentFlow MY`,
+        subject: `[TJW HR] Employment Offer — ${position}`,
         bodyText: [
           `Dear ${candidate.full_name},`,
           '',
@@ -5503,7 +5501,7 @@ async function startServer() {
           `Review your offer and confirm acceptance via your Candidate Self-Service Portal:`,
           portalUrl,
           '',
-          'Warm regards,\nTalentFlow MY HR Admin',
+          'Best regards,\nTJW Human Resource Team',
         ]
           .filter(Boolean)
           .join('\n'),
@@ -5832,7 +5830,7 @@ async function startServer() {
             '',
             'We look forward to speaking with you.',
             '',
-            'Regards,\nTalentFlow MY HR Team',
+            'Best regards,\nTJW Human Resource Team',
           ].join('\n'),
           stageTriggered: 10,
           triggeredBy: req.user!.email,
@@ -6218,7 +6216,7 @@ async function startServer() {
               '',
               'Your slot has been atomically reserved. We look forward to speaking with you.',
               '',
-              'Regards,\nTalentFlow MY HR Team',
+              'Best regards,\nTJW Human Resource Team',
             ].join('\n'),
             stageTriggered: 10,
             triggeredBy: 'candidate-portal',
