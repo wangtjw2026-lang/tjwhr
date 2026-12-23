@@ -284,22 +284,22 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-slate-200 rounded-lg w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white border border-slate-200/80 rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-lg font-bold text-slate-900">
-              Stages 1–2 · Register Candidate & Gemini AI Resume Screening
+            <h2 className="font-display text-lg font-semibold text-[#111827]">
+              Register New Candidate
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Intake from JobStreet or Email · Stores resume in local uploads/, runs Gemini AI extraction & prevents duplicates
+              Upload or paste a resume to auto-fill candidate details and check for duplicates.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close modal"
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100 cursor-pointer"
+            className="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -308,19 +308,19 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
         <form onSubmit={handleSubmit} className="overflow-y-auto p-6 space-y-6">
           <div className="grid sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 Application Source
               </label>
-              <div className="flex gap-1 p-1 bg-slate-100 rounded-md">
+              <div className="flex gap-1 p-1 bg-slate-100 rounded-xl">
                 {(['JobStreet', 'Email'] as ApplicationSource[]).map((src) => (
                   <button
                     key={src}
                     type="button"
                     onClick={() => setSource(src)}
-                    className={`flex-1 py-1.5 text-xs font-semibold rounded transition-colors cursor-pointer ${
+                    className={`flex-1 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
                       source === src
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-white text-[#111827] shadow-2xs'
+                        : 'text-slate-600 hover:text-[#111827]'
                     }`}
                   >
                     {src}
@@ -330,13 +330,13 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 Position Applied For
               </label>
               <select
                 value={positionApplied}
                 onChange={(e) => setPositionApplied(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
               >
                 {POSITIONS.map((p) => (
                   <option key={p} value={p}>
@@ -347,13 +347,13 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 Department
               </label>
               <select
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
               >
                 {DEPARTMENTS.map((d) => (
                   <option key={d} value={d}>
@@ -364,22 +364,22 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-slate-200 space-y-3">
+          <div className="pt-4 border-t border-slate-100 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
-                  Resume Input for Gemini AI Extraction
+                <h3 className="text-sm font-semibold text-[#111827]">
+                  Resume Upload &amp; AI Extraction
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Upload a PDF, image, or text resume (or paste CV content), then run Gemini AI to auto-fill all candidate fields below.
+                  Upload a PDF, image, or text resume (or paste CV content) to auto-fill candidate fields below.
                 </p>
               </div>
             </div>
 
             <div className="grid sm:grid-cols-12 gap-4">
-              <div className="sm:col-span-4 flex flex-col justify-between border border-dashed border-slate-300 rounded-md p-4 bg-slate-50">
+              <div className="sm:col-span-4 flex flex-col justify-between border border-dashed border-slate-300 rounded-xl p-4 bg-slate-50/70">
                 <div className="space-y-2">
-                  <FileUp className="w-5 h-5 text-teal-700" />
+                  <FileUp className="w-5 h-5 text-[#C8102E]" />
                   <div className="text-xs font-semibold text-slate-800">Upload Resume File</div>
                   <p className="text-[11px] text-slate-500">
                     Supports PDF, PNG, JPG, WEBP, or TXT up to 15MB.
@@ -391,17 +391,17 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                     type="file"
                     accept=".pdf,.txt,.png,.jpg,.jpeg,.webp"
                     onChange={handleFileChange}
-                    className="block w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded file:border-0 file:text-xs file:font-semibold file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer"
+                    className="block w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-slate-200 file:text-slate-800 hover:file:bg-slate-300 cursor-pointer"
                   />
                   {fileName && (
                     <div className="mt-1.5 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-mono text-teal-700 truncate">
+                      <span className="text-[11px] font-mono text-[#C8102E] truncate">
                         Selected: {fileName}
                       </span>
                       <button
                         type="button"
                         onClick={handleClearFile}
-                        className="text-[11px] text-slate-500 hover:text-red-600 underline shrink-0 cursor-pointer"
+                        className="text-[11px] text-slate-500 hover:text-[#C8102E] underline shrink-0 cursor-pointer"
                       >
                         Clear
                       </button>
@@ -416,14 +416,14 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                   value={resumeText}
                   onChange={(e) => setResumeText(e.target.value)}
                   placeholder="Or paste raw resume text from JobStreet / Email here..."
-                  className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
                 />
                 <input
                   type="text"
                   value={rubric}
                   onChange={(e) => setRubric(e.target.value)}
                   placeholder="Optional screening rubric / role criteria for AI match scoring..."
-                  className="w-full px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-md focus:bg-white focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-1.5 text-xs bg-slate-50/70 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:border-[#C8102E]"
                 />
               </div>
             </div>
@@ -433,12 +433,12 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                 type="button"
                 onClick={handleAnalyzeResume}
                 disabled={isAnalyzing}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-60 rounded-md transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#111827] hover:bg-slate-800 disabled:opacity-60 rounded-xl transition-colors cursor-pointer"
               >
                 {isAnalyzing ? (
-                  <Loader2 className="w-4 h-4 text-teal-400 animate-spin" />
+                  <Loader2 className="w-4 h-4 text-rose-400 animate-spin" />
                 ) : (
-                  <Sparkles className="w-4 h-4 text-teal-400" />
+                  <Sparkles className="w-4 h-4 text-rose-400" />
                 )}
                 <span>
                   {isAnalyzing ? 'Analyzing Resume with Gemini AI...' : 'Analyze Resume with Gemini AI'}
@@ -449,7 +449,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
             {parseSuccess && (
               <div
                 role="status"
-                className="p-3 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-md flex items-start gap-2"
+                className="p-3 text-xs text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-2"
               >
                 <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
                 <span>{parseSuccess}</span>
@@ -459,9 +459,9 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
             {parseError && (
               <div
                 role="alert"
-                className="p-3 text-xs text-red-900 bg-red-50 border border-red-300 rounded-md flex items-start gap-2"
+                className="p-3 text-xs text-rose-900 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2"
               >
-                <AlertCircle className="w-4 h-4 text-red-700 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-[#C8102E] shrink-0 mt-0.5" />
                 <div>
                   <div className="font-semibold">Gemini AI Extraction Error</div>
                   <div className="mt-0.5">{parseError}</div>
@@ -473,21 +473,21 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
           {duplicateWarning && (
             <div
               role="alert"
-              className="p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-md flex items-start gap-2"
+              className="p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl flex items-start gap-2"
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{duplicateWarning}</span>
             </div>
           )}
 
-          <div className="pt-4 border-t border-slate-200 space-y-4">
+          <div className="pt-4 border-t border-slate-100 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">
-                Candidate Record & AI Scorecard
+              <h3 className="text-sm font-semibold text-[#111827]">
+                Candidate Record &amp; AI Scorecard
               </h3>
               <span
                 className={`font-mono tabular-nums text-xs font-semibold ${
-                  aiMatchScore !== null ? 'text-teal-700' : 'text-slate-500'
+                  aiMatchScore !== null ? 'text-[#C8102E]' : 'text-slate-500'
                 }`}
               >
                 Job-Fit Score: {aiMatchScore !== null ? `${aiMatchScore} / 100%` : 'Not Scored'}
@@ -503,7 +503,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Candidate full name"
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
                 />
               </div>
               <div>
@@ -517,7 +517,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                     checkDuplicates(e.target.value, phone);
                   }}
                   placeholder="candidate@email.com"
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
                 />
               </div>
               <div>
@@ -531,7 +531,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                     checkDuplicates(email, e.target.value);
                   }}
                   placeholder="01X-XXXXXXX"
-                  className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
                 />
               </div>
               <div>
@@ -541,7 +541,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   placeholder="e.g. Kuala Lumpur / Selangor"
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
                 />
               </div>
             </div>
@@ -556,7 +556,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                   step={0.5}
                   value={yearsExperience}
                   onChange={(e) => setYearsExperience(Number(e.target.value) || 0)}
-                  className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
                 />
               </div>
               <div>
@@ -575,7 +575,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                       setAiMatchScore(Math.max(0, Math.min(100, Math.round(Number(val)))));
                     }
                   }}
-                  className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
                 />
               </div>
               <div className="flex items-end pb-2">
@@ -584,7 +584,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                     type="checkbox"
                     checked={hasUec}
                     onChange={(e) => setHasUec(e.target.checked)}
-                    className="rounded border-slate-300 text-teal-700 focus:ring-teal-700"
+                    className="rounded border-slate-300 text-[#C8102E] focus:ring-[#C8102E]"
                   />
                   <span>Candidate holds UEC (require UEC cert in Stage 6)</span>
                 </label>
@@ -600,7 +600,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                 value={skillsText}
                 onChange={(e) => setSkillsText(e.target.value)}
                 placeholder="TypeScript, React, ACCA, MFRS, Employment Act 1955..."
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
               />
             </div>
 
@@ -613,7 +613,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                   rows={2}
                   value={educationSummary}
                   onChange={(e) => setEducationSummary(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
                 />
               </div>
               <div>
@@ -624,7 +624,7 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                   rows={2}
                   value={experienceSummary}
                   onChange={(e) => setExperienceSummary(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                  className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
                 />
               </div>
             </div>
@@ -637,29 +637,29 @@ export const CandidateIntakeModal: React.FC<CandidateIntakeModalProps> = ({
                 rows={2}
                 value={aiSummary}
                 onChange={(e) => setAiSummary(e.target.value)}
-                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-teal-700"
+                className="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#C8102E]"
               />
             </div>
           </div>
 
           {submitError && (
-            <div className="p-3 text-xs text-red-800 bg-red-50 border border-red-200 rounded-md">
+            <div className="p-3 text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-xl">
               {submitError}
             </div>
           )}
 
-          <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-3">
+          <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-md cursor-pointer"
+              className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || Boolean(duplicateWarning)}
-              className="px-5 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-md transition-colors cursor-pointer"
+              className="px-5 py-2 text-xs font-semibold text-white bg-[#C8102E] hover:bg-[#A00D24] disabled:opacity-50 rounded-xl transition-colors cursor-pointer"
             >
               {submitting ? 'Registering Candidate...' : 'Register Candidate (Stage 3 Screening)'}
             </button>

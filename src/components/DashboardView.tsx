@@ -84,8 +84,8 @@ const FUNNEL_PHASES: FunnelPhaseConfig[] = [
 ];
 
 const STAGE_TONE_STYLES: Record<'neutral' | 'teal' | 'amber' | 'green' | 'red', string> = {
-  neutral: 'bg-slate-100/90 text-slate-600',
-  teal: 'bg-teal-50 text-teal-700',
+  neutral: 'bg-slate-100 text-slate-600',
+  teal: 'bg-[#C8102E]/10 text-[#C8102E]',
   amber: 'bg-amber-50 text-amber-700',
   green: 'bg-emerald-50 text-emerald-700',
   red: 'bg-rose-50 text-rose-700',
@@ -97,7 +97,7 @@ interface ActionItem {
   priority: number;
   tag: string;
   detail: string;
-  tone: 'amber' | 'teal';
+  tone: 'amber' | 'crimson';
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -242,7 +242,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           priority: 4,
           tag: 'Initial Screening',
           detail: `${c.source} · ${c.ai_score}% AI fit`,
-          tone: 'teal',
+          tone: 'crimson',
         });
       } else if (c.offer?.status === 'Offer Sent' || c.offer?.status === 'Pending Response') {
         items.push({
@@ -253,7 +253,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           detail: c.offer.deadline_date
             ? `Awaiting response · due ${c.offer.deadline_date}`
             : 'Awaiting candidate offer response',
-          tone: 'teal',
+          tone: 'crimson',
         });
       }
     }
@@ -339,7 +339,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   if (candidates.length === 0) {
     return (
       <div className="bg-white border border-slate-200/70 rounded-2xl shadow-sm p-10 max-w-3xl mx-auto mt-6">
-        <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 [text-wrap:balance]">
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-[#111827] [text-wrap:balance]">
           Welcome to TJW HR Recruitment
         </h2>
         <p className="text-sm text-slate-500 mt-2.5 leading-relaxed max-w-2xl">
@@ -352,7 +352,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onOpenIntake}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#C8102E] hover:bg-[#A00D24] rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <UserPlus className="w-4 h-4" />
               Register First Candidate
@@ -368,19 +368,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="grid sm:grid-cols-3 gap-6 mt-8 pt-6 border-t border-slate-100 text-xs text-slate-500">
           <div>
-            <p className="font-semibold text-slate-800">01. Sourcing &amp; Screening</p>
+            <p className="font-semibold text-[#111827]">01. Sourcing &amp; Screening</p>
             <p className="mt-1 leading-relaxed">
               JobStreet and Email intake with AI match scoring and duplicate contact detection.
             </p>
           </div>
           <div>
-            <p className="font-semibold text-slate-800">02. Forms &amp; Verification</p>
+            <p className="font-semibold text-[#111827]">02. Forms &amp; Verification</p>
             <p className="mt-1 leading-relaxed">
               Candidate self-service portal for online forms, assessments, and academic certificates.
             </p>
           </div>
           <div>
-            <p className="font-semibold text-slate-800">03. Interviews &amp; Offers</p>
+            <p className="font-semibold text-[#111827]">03. Interviews &amp; Offers</p>
             <p className="mt-1 leading-relaxed">
               Slot scheduling, panel evaluations, and MYR employment offer tracking.
             </p>
@@ -395,8 +395,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       label: 'Active Candidates',
       value: activeCandidateCount,
       icon: Users,
-      iconTone: 'bg-teal-50/80 text-teal-700',
-      valueTone: 'text-slate-900',
+      iconTone: 'bg-[#C8102E]/10 text-[#C8102E]',
+      valueTone: 'text-[#111827]',
       onClick: () => onNavigateToDatabase(),
     },
     {
@@ -405,17 +405,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       icon: FileSearch,
       iconTone:
         kpis.pendingResumeScreening > 0
-          ? 'bg-amber-50/80 text-amber-700'
-          : 'bg-slate-100/80 text-slate-500',
-      valueTone: kpis.pendingResumeScreening > 0 ? 'text-slate-900' : 'text-slate-700',
+          ? 'bg-amber-50 text-amber-700'
+          : 'bg-slate-100 text-slate-500',
+      valueTone: kpis.pendingResumeScreening > 0 ? 'text-[#111827]' : 'text-slate-700',
       onClick: handleNavigateScreening,
     },
     {
       label: 'Interviews Scheduled',
       value: kpis.confirmedInterviews,
       icon: Calendar,
-      iconTone: 'bg-teal-50/80 text-teal-700',
-      valueTone: 'text-slate-900',
+      iconTone: 'bg-slate-100 text-slate-700',
+      valueTone: 'text-[#111827]',
       onClick: handleNavigateInterviews,
     },
     {
@@ -424,9 +424,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       icon: CheckCircle2,
       iconTone:
         kpis.offersAccepted > 0
-          ? 'bg-emerald-50/80 text-emerald-700'
-          : 'bg-teal-50/80 text-teal-700',
-      valueTone: kpis.offersAccepted > 0 ? 'text-emerald-700' : 'text-slate-900',
+          ? 'bg-emerald-50 text-emerald-700'
+          : 'bg-slate-100 text-slate-700',
+      valueTone: kpis.offersAccepted > 0 ? 'text-emerald-700' : 'text-[#111827]',
       onClick: handleNavigateOffers,
     },
     {
@@ -435,8 +435,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       icon: AlertCircle,
       iconTone:
         actionItems.length > 0
-          ? 'bg-amber-50/80 text-amber-700'
-          : 'bg-slate-100/80 text-slate-500',
+          ? 'bg-amber-50 text-amber-700'
+          : 'bg-slate-100 text-slate-500',
       valueTone: actionItems.length > 0 ? 'text-amber-700' : 'text-slate-700',
       onClick: handleFocusActionQueue,
     },
@@ -447,7 +447,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* Row 1 — Minimal Executive Header */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-[#111827]">
             Pipeline Dashboard
           </h2>
           <p className="text-sm text-slate-500 mt-0.5">
@@ -462,7 +462,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               aria-label="Filter dashboard by department"
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
-              className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs focus:border-teal-600 focus:outline-none cursor-pointer"
+              className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs focus:border-[#C8102E] focus:outline-none cursor-pointer"
             >
               <option value="">All Departments</option>
               {departments.map((dept) => (
@@ -476,9 +476,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigateToDatabase()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-[#111827] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>Candidate Database</span>
+            <span>View Candidates</span>
             <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
           </button>
 
@@ -486,7 +486,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onOpenIntake}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8102E] hover:bg-[#A00D24] px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>Add Candidate</span>
@@ -507,7 +507,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               key={card.label}
               type="button"
               onClick={card.onClick}
-              className="group bg-white border border-slate-200/70 rounded-2xl shadow-sm p-5 text-left hover:border-teal-300/80 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/30"
+              className="group bg-white border border-slate-200/70 rounded-2xl shadow-sm p-5 text-left hover:border-[#C8102E]/35 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8102E]/25"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-slate-500 truncate">
@@ -533,7 +533,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <section className="bg-white border border-slate-200/70 rounded-2xl shadow-sm p-6">
         <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-100">
           <div>
-            <h3 className="font-display text-base font-semibold text-slate-900">
+            <h3 className="font-display text-base font-semibold text-[#111827]">
               Hiring Funnel
             </h3>
             <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -546,7 +546,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => setShowAllStages((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-[#111827] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <span>{showAllStages ? 'Hide 15-stage detail' : 'Expand all 15 stages'}</span>
             {showAllStages ? (
@@ -568,19 +568,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 key={phase.id}
                 type="button"
                 onClick={() => onNavigateToDatabase({ stage: phase.targetStage })}
-                className="group rounded-xl p-4 text-left hover:bg-slate-50/90 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/30"
+                className="group rounded-xl p-4 text-left hover:bg-slate-50/90 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8102E]/25"
               >
                 <div className="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
                   <span>{phase.index}</span>
                   <span>{phase.rangeLabel}</span>
                 </div>
 
-                <div className="text-sm font-medium text-slate-800 group-hover:text-teal-800 transition-colors mt-1.5 truncate">
+                <div className="text-sm font-medium text-slate-800 group-hover:text-[#C8102E] transition-colors mt-1.5 truncate">
                   {phase.title}
                 </div>
 
                 <div className="flex items-baseline justify-between gap-2 mt-3.5">
-                  <span className="font-display tabular-nums text-2xl font-semibold text-slate-900">
+                  <span className="font-display tabular-nums text-2xl font-semibold text-[#111827]">
                     {phase.count}
                   </span>
                   <span className="font-mono tabular-nums text-xs text-slate-400">
@@ -590,7 +590,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
                 <div className="mt-3 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-teal-600 transition-all duration-300"
+                    className="h-full rounded-full bg-[#C8102E] transition-all duration-300"
                     style={{ width: `${barWidth}%` }}
                   />
                 </div>
@@ -631,11 +631,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     </span>
                     <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden shrink-0">
                       <div
-                        className="h-full rounded-full bg-teal-600/85"
+                        className="h-full rounded-full bg-[#C8102E]/85"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
-                    <span className="font-mono tabular-nums text-xs font-semibold text-slate-900 w-6 text-right shrink-0">
+                    <span className="font-mono tabular-nums text-xs font-semibold text-[#111827] w-6 text-right shrink-0">
                       {s.count}
                     </span>
                   </button>
@@ -655,7 +655,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         >
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
-              <h3 className="font-display text-base font-semibold text-slate-900">
+              <h3 className="font-display text-base font-semibold text-[#111827]">
                 Action Required
               </h3>
               <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -670,7 +670,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 disabled={sendingBatchReminders}
                 onClick={() => onSendBatchDocReminders(pendingDocsQueue)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-50/90 hover:bg-teal-100/80 disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-teal-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8102E]/10 hover:bg-[#C8102E]/15 disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-[#C8102E] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 <BellRing className="w-3.5 h-3.5" />
                 <span>
@@ -684,7 +684,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {actionItems.length === 0 ? (
             <div className="flex-1 flex flex-col items-center justify-center py-10 text-center">
-              <CheckCircle2 className="w-7 h-7 text-teal-600/70 mb-2.5" />
+              <CheckCircle2 className="w-7 h-7 text-emerald-600/80 mb-2.5" />
               <p className="text-sm font-medium text-slate-700">All caught up</p>
               <p className="text-xs text-slate-400 mt-1 max-w-xs">
                 Screening, document checks, and interview evaluations are up to date.
@@ -700,7 +700,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="group w-full py-3.5 px-3 -mx-3 flex items-center justify-between gap-4 text-left rounded-xl hover:bg-slate-50/80 transition-colors cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-medium text-slate-900 group-hover:text-teal-800 transition-colors truncate">
+                    <div className="text-sm font-medium text-[#111827] group-hover:text-[#C8102E] transition-colors truncate">
                       {item.candidate.full_name}
                     </div>
                     <div className="text-xs text-slate-500 mt-0.5 truncate">
@@ -711,12 +711,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={`text-xs font-medium whitespace-nowrap ${
-                        item.tone === 'amber' ? 'text-amber-700' : 'text-teal-700'
+                        item.tone === 'amber' ? 'text-amber-700' : 'text-[#C8102E]'
                       }`}
                     >
                       {item.tag}
                     </span>
-                    <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-teal-600 transition-colors" />
+                    <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-[#C8102E] transition-colors" />
                   </div>
                 </button>
               ))}
@@ -728,7 +728,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateToDatabase()}
-                className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-700 hover:text-teal-800 cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#C8102E] hover:text-[#A00D24] cursor-pointer"
               >
                 <span>View all {actionItems.length} candidates needing action</span>
                 <ArrowRight className="w-3.5 h-3.5" />
@@ -741,7 +741,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <section className="bg-white border border-slate-200/70 rounded-2xl shadow-sm p-6 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
-              <h3 className="font-display text-base font-semibold text-slate-900">
+              <h3 className="font-display text-base font-semibold text-[#111827]">
                 {activeRightTab === 'interviews' ? 'Upcoming Interviews' : 'Recent Activity'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
@@ -757,7 +757,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setRightPanelMode('interviews')}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   activeRightTab === 'interviews'
-                    ? 'bg-white text-slate-900 shadow-2xs'
+                    ? 'bg-white text-[#111827] shadow-2xs'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -768,7 +768,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setRightPanelMode('activity')}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
                   activeRightTab === 'activity'
-                    ? 'bg-white text-slate-900 shadow-2xs'
+                    ? 'bg-white text-[#111827] shadow-2xs'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -805,7 +805,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       className="group w-full py-3.5 px-3 -mx-3 flex items-center justify-between gap-4 text-left rounded-xl hover:bg-slate-50/80 transition-colors cursor-pointer"
                     >
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-slate-900 group-hover:text-teal-800 transition-colors truncate">
+                        <div className="text-sm font-medium text-[#111827] group-hover:text-[#C8102E] transition-colors truncate">
                           {activeBooking?.candidate_name ||
                             `${slot.booked_count}/${slot.capacity} Booked`}
                         </div>
@@ -844,7 +844,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     className="group w-full py-3.5 px-3 -mx-3 flex items-center justify-between gap-4 text-left rounded-xl hover:bg-slate-50/80 transition-colors cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-medium text-slate-900 group-hover:text-teal-800 transition-colors truncate">
+                      <div className="text-sm font-medium text-[#111827] group-hover:text-[#C8102E] transition-colors truncate">
                         {c.full_name}
                       </div>
                       <div className="text-xs text-slate-500 mt-0.5 truncate">

@@ -276,157 +276,54 @@ export const AuthGate: React.FC<AuthGateProps> = ({
   };
 
   const inputClass =
-    'w-full px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15 focus:border-[#C8102E] transition-colors';
+    'w-full px-3.5 py-2.5 text-sm text-[#111827] placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C8102E]/20 focus:border-[#C8102E] transition-colors';
 
   const compactInputClass =
-    'w-full px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15 focus:border-[#C8102E] transition-colors';
+    'w-full px-3.5 py-2 text-sm text-[#111827] placeholder:text-slate-400 bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#C8102E]/20 focus:border-[#C8102E] transition-colors';
 
   const primaryButtonClass =
-    'w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#C8102E] hover:bg-[#A00D24] disabled:opacity-60 rounded-xl transition-colors cursor-pointer';
+    'w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-[#C8102E] hover:bg-[#A00D24] disabled:opacity-60 rounded-lg transition-colors cursor-pointer';
 
   return (
     <div className="min-h-screen bg-white flex flex-col lg:flex-row">
-      {/* Left Executive Corporate Branding Panel */}
-      <aside className="lg:w-6/12 xl:w-7/12 bg-gradient-to-br from-[#141824] via-[#111520] to-[#231018] text-white flex flex-col justify-between relative overflow-hidden">
-        {/* Top Crimson Brand Accent Bar */}
-        <div
-          className="h-1 w-full bg-gradient-to-r from-[#C8102E] via-[#E11D48] to-[#881337] relative z-10"
-          aria-hidden="true"
-        />
+      {/* Left Clean Light Corporate Branding Panel */}
+      <aside className="lg:w-6/12 xl:w-7/12 bg-[#F7F7F8] border-b lg:border-b-0 lg:border-r border-slate-200/80 flex flex-col justify-between">
+        {/* Thin Crimson Accent Bar at Top Edge */}
+        <div className="h-1 w-full bg-[#C8102E]" aria-hidden="true" />
 
-        {/* Subtle Architectural Background Geometry */}
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full opacity-100"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <defs>
-            <pattern id="tjw-subtle-grid" width="48" height="48" patternUnits="userSpaceOnUse">
-              <path
-                d="M 48 0 L 0 0 0 48"
-                fill="none"
-                stroke="rgba(255,255,255,0.035)"
-                strokeWidth="1"
-              />
-            </pattern>
-            <radialGradient id="tjw-crimson-glow" cx="85%" cy="90%" r="65%">
-              <stop offset="0%" stopColor="rgba(200,16,46,0.22)" />
-              <stop offset="55%" stopColor="rgba(200,16,46,0.06)" />
-              <stop offset="100%" stopColor="rgba(200,16,46,0)" />
-            </radialGradient>
-            <radialGradient id="tjw-top-glow" cx="15%" cy="12%" r="45%">
-              <stop offset="0%" stopColor="rgba(255,255,255,0.05)" />
-              <stop offset="100%" stopColor="rgba(255,255,255,0)" />
-            </radialGradient>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#tjw-subtle-grid)" />
-          <rect width="100%" height="100%" fill="url(#tjw-crimson-glow)" />
-          <rect width="100%" height="100%" fill="url(#tjw-top-glow)" />
-          <circle
-            cx="88%"
-            cy="88%"
-            r="260"
-            fill="none"
-            stroke="rgba(200,16,46,0.16)"
-            strokeWidth="1"
-          />
-          <circle
-            cx="88%"
-            cy="88%"
-            r="360"
-            fill="none"
-            stroke="rgba(255,255,255,0.045)"
-            strokeWidth="1"
-          />
-        </svg>
+        {/* Centered Brand Content */}
+        <div className="flex-1 flex flex-col justify-center px-8 py-10 sm:px-14 sm:py-12 lg:px-20 lg:py-16">
+          <div className="max-w-md">
+            <img
+              src="/tjw-logo.png"
+              alt="TJW Logo"
+              referrerPolicy="no-referrer"
+              className="h-20 w-auto object-contain"
+            />
 
-        {/* Main Brand Content */}
-        <div className="relative z-10 flex-1 flex flex-col justify-between px-8 py-10 sm:px-14 lg:px-16 xl:px-20 lg:py-14">
-          {/* Top Brand Lockup */}
-          <div className="flex items-center gap-4">
-            <div className="bg-white rounded-2xl p-2.5 shadow-lg shadow-black/25 ring-1 ring-white/15 shrink-0">
-              <img
-                src="/tjw-logo.png"
-                alt="TJW Logo"
-                referrerPolicy="no-referrer"
-                className="h-12 w-auto object-contain"
-              />
-            </div>
-            <div>
-              <div className="font-display text-base font-semibold tracking-tight text-white">
-                TJW
-              </div>
-              <div className="text-xs text-slate-400 mt-0.5">
-                Since 1974 · People &amp; Talent
-              </div>
-            </div>
-          </div>
-
-          {/* Center Hero Statement & Plain-Language Overview */}
-          <div className="my-12 lg:my-14 max-w-xl">
-            <p className="text-xs font-medium tracking-wide text-rose-300/90">
-              Human Resources Portal
+            <p className="mt-8 text-xs font-semibold tracking-[0.14em] uppercase text-[#C8102E]">
+              HUMAN RESOURCES PORTAL
             </p>
 
-            <h1 className="font-display text-3xl sm:text-4xl xl:text-[42px] font-semibold tracking-tight text-white mt-3 leading-[1.14] [text-wrap:balance]">
+            <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-[#111827] mt-2.5 leading-tight [text-wrap:balance]">
               TJW HR - Recruitment
             </h1>
 
-            <p className="text-base text-slate-300/90 mt-4 max-w-md leading-relaxed">
-              Internal recruitment workspace for hiring managers and HR.
+            <p className="text-base text-[#4B5563] mt-3 leading-relaxed">
+              Internal workspace for hiring managers and HR.
             </p>
-
-            <div className="w-12 h-0.5 bg-[#C8102E] mt-8" aria-hidden="true" />
-
-            <div className="grid sm:grid-cols-3 gap-6 mt-8">
-              <div>
-                <div className="font-mono tabular-nums text-xs font-medium text-rose-400">
-                  01
-                </div>
-                <div className="text-sm font-medium text-white mt-1.5">
-                  Candidate Review
-                </div>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Review applications, resumes, and shortlists across departments.
-                </p>
-              </div>
-
-              <div>
-                <div className="font-mono tabular-nums text-xs font-medium text-rose-400">
-                  02
-                </div>
-                <div className="text-sm font-medium text-white mt-1.5">
-                  Interviews
-                </div>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Coordinate candidate forms, documents, and panel schedules.
-                </p>
-              </div>
-
-              <div>
-                <div className="font-mono tabular-nums text-xs font-medium text-rose-400">
-                  03
-                </div>
-                <div className="text-sm font-medium text-white mt-1.5">
-                  Hiring &amp; Offers
-                </div>
-                <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                  Record panel feedback, issue offers, and track onboarding.
-                </p>
-              </div>
-            </div>
           </div>
-
-          {/* Minimal Corporate Footer */}
-          <footer className="pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-            <span>© 2026 TJW. All rights reserved.</span>
-            <span className="text-slate-500">Malaysia</span>
-          </footer>
         </div>
+
+        {/* Minimal Corporate Footer */}
+        <footer className="px-8 py-5 sm:px-14 lg:px-20 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+          <span>© 2026 TJW. All rights reserved.</span>
+          <span>Malaysia</span>
+        </footer>
       </aside>
 
       {/* Right Authentication / First-Run Setup / Staff Access Request Column */}
-      <main className="lg:w-6/12 xl:w-5/12 bg-white flex items-center justify-center p-8 sm:p-12 lg:p-16">
+      <main className="flex-1 lg:w-6/12 xl:w-5/12 bg-white flex items-center justify-center p-8 sm:p-12 lg:p-16">
         <div className="w-full max-w-sm space-y-6">
           {checkingSetup ? (
             <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-500">

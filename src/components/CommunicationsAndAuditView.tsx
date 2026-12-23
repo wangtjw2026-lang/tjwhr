@@ -117,12 +117,12 @@ function getActionToneClass(action: string): string {
     upper.includes('AI_RESUME') ||
     upper.includes('EXPORT')
   ) {
-    return 'text-[#0F766E]';
+    return 'text-[#C8102E]';
   }
   if (upper === 'PAGE_VIEW' || upper === 'LOGIN_SUCCESS') {
     return 'text-[#1D4ED8]';
   }
-  return 'text-[#334155]';
+  return 'text-slate-700';
 }
 
 function getEmailDeliveryMeta(status: string): {
@@ -460,26 +460,28 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
       : null;
 
     return (
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold text-[#0F172A]">Email Automation Log</h1>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Live Gmail / SMTP dispatches (Shortlist Forms, Reminders, Interview Invites, Confirmations &amp; Offers) with real delivery status and error diagnostics.
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-[#111827]">
+              Communications
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              Live SMTP dispatches for shortlist portals, reminders, interview invitations, confirmations, and offers.
             </p>
           </div>
           {isAdmin && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 disabled={verifyingSmtp}
                 onClick={() => void handleVerifySmtp()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
               >
                 {verifyingSmtp ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F766E]" />
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C8102E]" />
                 ) : (
-                  <Server className="h-3.5 w-3.5 text-[#0F766E]" />
+                  <Server className="h-3.5 w-3.5 text-slate-500" />
                 )}
                 {verifyingSmtp ? 'Testing SMTP...' : 'Test SMTP Connection'}
               </button>
@@ -487,7 +489,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                 type="button"
                 disabled={busy || pendingDocCandidates.length === 0}
                 onClick={handleBatchReminder}
-                className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A00D24] transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
               >
                 <BellRing className="h-3.5 w-3.5" />
                 Send Batch Doc Reminders ({pendingDocCandidates.length})
@@ -499,17 +501,17 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
         {/* Live Gmail SMTP Runtime Transport Status */}
         {smtpStatus && (
           <div
-            className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-2.5 text-xs ${
+            className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs ${
               smtpStatus.configured
-                ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]'
-                : 'border-[#FDE68A] bg-[#FFFBEB] text-[#92400E]'
+                ? 'border-emerald-200/80 bg-emerald-50/70 text-emerald-800'
+                : 'border-amber-200/80 bg-amber-50/70 text-amber-800'
             }`}
           >
-            <div className="flex items-start gap-2 min-w-0">
+            <div className="flex items-start gap-2.5 min-w-0">
               {smtpStatus.configured ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-[#15803D]" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
               ) : (
-                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#D97706]" />
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
               )}
               <div className="min-w-0">
                 {smtpStatus.configured ? (
@@ -537,17 +539,17 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
           (!portalUrlStatus.configured ||
             portalUrlStatus.isPrivatePreview ||
             /ais-dev-/i.test(portalUrlStatus.publicAppUrl || portalUrlStatus.effectiveBaseUrl)) && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-[#F59E0B] bg-[#FFFBEB] px-4 py-3 text-xs text-[#92400E]">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-[#D97706]" />
+            <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200/90 bg-amber-50/80 px-4 py-3.5 text-xs text-amber-900">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
               <div className="min-w-0 space-y-1">
-                <p className="font-semibold text-[#78350F]">
+                <p className="font-semibold text-amber-950">
                   {!portalUrlStatus.configured
                     ? 'PUBLIC_APP_URL is not configured — external candidates cannot open private AI Studio preview links'
                     : 'PUBLIC_APP_URL points to a private AI Studio preview host (ais-dev-) — external candidates cannot open it'}
                 </p>
-                <p className="leading-relaxed text-[#92400E]">
+                <p className="leading-relaxed text-amber-900/90">
                   Outbound Candidate Self-Service Portal links in emails and WhatsApp messages currently resolve to{' '}
-                  <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-mono text-[11px] font-medium text-[#78350F]">
+                  <span className="rounded-md bg-amber-100/90 px-1.5 py-0.5 font-mono text-[11px] font-medium text-amber-950">
                     {portalUrlStatus.effectiveBaseUrl}
                   </span>
                   . Private AI Studio preview links (<span className="font-mono">ais-dev-</span>) require your Google
@@ -561,37 +563,37 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
 
         {smtpCheckBanner && (
           <div
-            className={`flex items-start gap-2 rounded-md border px-4 py-2.5 text-xs ${
+            className={`flex items-start gap-2.5 rounded-2xl border px-4 py-3 text-xs ${
               smtpCheckBanner.ok
-                ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
-                : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
+                ? 'border-emerald-200/80 bg-emerald-50/70 text-emerald-800'
+                : 'border-rose-200/80 bg-rose-50/70 text-rose-800'
             }`}
           >
             {smtpCheckBanner.ok ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
             ) : (
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
             )}
             <span className="break-words">{smtpCheckBanner.message}</span>
           </div>
         )}
 
         {error && (
-          <div className="flex items-center gap-2 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#B91C1C]">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+          <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
             <span>{error}</span>
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           {/* Email list */}
-          <div className="lg:col-span-5 border border-[#E2E8F0] rounded-lg bg-white overflow-hidden">
-            <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs font-semibold text-[#334155]">
+          <div className="lg:col-span-5 rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
+            <div className="border-b border-slate-200/70 bg-slate-50/80 px-5 py-3.5 text-xs font-semibold text-[#111827]">
               Dispatched Messages ({emailLogs.length})
             </div>
-            <div className="divide-y divide-[#E2E8F0] max-h-[600px] overflow-y-auto">
+            <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
               {emailLogs.length === 0 ? (
-                <div className="p-8 text-center text-xs text-[#64748B]">
+                <div className="p-10 text-center text-xs text-slate-500">
                   No automated emails recorded yet. Shortlist or qualify a candidate to trigger email automation.
                 </div>
               ) : (
@@ -603,30 +605,32 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                       key={log.id}
                       type="button"
                       onClick={() => setSelectedEmailId(log.id)}
-                      className={`w-full text-left px-4 py-3 transition-colors ${
-                        active ? 'bg-[#F0FDFA]' : 'hover:bg-[#FAFBFC]'
+                      className={`w-full text-left px-5 py-3.5 transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#C8102E]/[0.06] border-l-2 border-l-[#C8102E]'
+                          : 'hover:bg-slate-50/80 border-l-2 border-l-transparent'
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#64748B]">
-                        <span className="font-mono font-semibold text-[#0F766E]">
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span className="font-mono font-semibold text-[#C8102E]">
                           Stage {log.stage_triggered} · {log.template_type}
                         </span>
                         <span>{formatTimestamp(log.created_at)}</span>
                       </div>
-                      <div className="mt-1 text-xs font-bold text-[#0F172A] truncate">
+                      <div className="mt-1 text-xs font-semibold text-[#111827] truncate">
                         {log.subject}
                       </div>
-                      <div className="mt-0.5 flex items-center justify-between text-[11px] text-[#475569]">
+                      <div className="mt-1.5 flex items-center justify-between text-[11px] text-slate-500">
                         <span className="truncate">
                           To: {log.candidate_name} ({log.recipient_email})
                         </span>
                         <span
-                          className={`inline-flex items-center gap-1 font-mono text-[10px] font-semibold shrink-0 ml-2 ${
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium shrink-0 ml-2 ${
                             meta.tone === 'green'
-                              ? 'text-[#15803D]'
+                              ? 'bg-emerald-50 text-emerald-700'
                               : meta.tone === 'red'
-                                ? 'text-[#DC2626]'
-                                : 'text-[#B45309]'
+                                ? 'bg-rose-50 text-rose-700'
+                                : 'bg-amber-50 text-amber-700'
                           }`}
                         >
                           {meta.tone === 'green' ? (
@@ -638,7 +642,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                         </span>
                       </div>
                       {log.smtp_error && (
-                        <div className="mt-1 text-[10px] text-[#B91C1C] truncate">
+                        <div className="mt-1 text-[10px] text-rose-700 truncate">
                           {log.smtp_error}
                         </div>
                       )}
@@ -650,23 +654,23 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
           </div>
 
           {/* Email preview */}
-          <div className="lg:col-span-7 border border-[#E2E8F0] rounded-lg bg-white p-5">
+          <div className="lg:col-span-7 rounded-2xl border border-slate-200/70 bg-white shadow-sm p-6">
             {selectedEmail && selectedDeliveryMeta ? (
               <div className="space-y-4">
-                <div className="border-b border-[#E2E8F0] pb-3 space-y-1.5">
+                <div className="border-b border-slate-200/70 pb-4 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8102E]">
                       <Mail className="h-4 w-4" />
                       {selectedEmail.template_type}
                     </span>
                     <div className="flex items-center gap-2.5">
                       <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-mono font-semibold ${
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                           selectedDeliveryMeta.tone === 'green'
-                            ? 'text-[#15803D]'
+                            ? 'bg-emerald-50 text-emerald-700'
                             : selectedDeliveryMeta.tone === 'red'
-                              ? 'text-[#DC2626]'
-                              : 'text-[#B45309]'
+                              ? 'bg-rose-50 text-rose-700'
+                              : 'bg-amber-50 text-amber-700'
                         }`}
                       >
                         {selectedDeliveryMeta.tone === 'green' ? (
@@ -681,26 +685,26 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                           type="button"
                           disabled={resendingEmailId === selectedEmail.id}
                           onClick={() => void handleResendEmail(selectedEmail)}
-                          className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50 cursor-pointer"
                         >
                           {resendingEmailId === selectedEmail.id ? (
-                            <Loader2 className="h-3 w-3 animate-spin text-[#0F766E]" />
+                            <Loader2 className="h-3 w-3 animate-spin text-[#C8102E]" />
                           ) : (
-                            <RefreshCw className="h-3 w-3 text-[#0F766E]" />
+                            <RefreshCw className="h-3 w-3 text-[#C8102E]" />
                           )}
                           {resendingEmailId === selectedEmail.id ? 'Resending...' : 'Resend via SMTP'}
                         </button>
                       )}
                     </div>
                   </div>
-                  <h2 className="text-base font-bold text-[#0F172A]">{selectedEmail.subject}</h2>
-                  <div className="text-xs text-[#475569]">
-                    Recipient: <strong>{selectedEmail.candidate_name}</strong> &lt;{selectedEmail.recipient_email}&gt;
+                  <h2 className="text-base font-semibold text-[#111827]">{selectedEmail.subject}</h2>
+                  <div className="text-xs text-slate-600">
+                    Recipient: <strong className="text-[#111827]">{selectedEmail.candidate_name}</strong> &lt;{selectedEmail.recipient_email}&gt;
                   </div>
-                  <div className="text-[11px] text-[#64748B]">
+                  <div className="text-[11px] text-slate-500">
                     Triggered by {selectedEmail.triggered_by} · {formatTimestamp(selectedEmail.created_at)}
                     {selectedEmail.message_id && (
-                      <span className="font-mono ml-2 text-[#0F766E]">
+                      <span className="font-mono ml-2 text-[#C8102E]">
                         · Message-ID: {selectedEmail.message_id}
                       </span>
                     )}
@@ -708,8 +712,8 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                 </div>
 
                 {selectedEmail.smtp_error && (
-                  <div className="flex items-start gap-2 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#B91C1C]">
-                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-xs text-rose-800">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
                     <div className="min-w-0">
                       <div className="font-semibold">SMTP Delivery Error</div>
                       <div className="mt-0.5 font-mono text-[11px] break-words">
@@ -719,12 +723,12 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                   </div>
                 )}
 
-                <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-[#334155] bg-[#F8FAFC] border border-[#E2E8F0] rounded-md p-4">
+                <pre className="whitespace-pre-wrap font-sans text-xs leading-relaxed text-slate-700 bg-slate-50/80 border border-slate-200/70 rounded-xl p-5">
                   {selectedEmail.body_preview}
                 </pre>
               </div>
             ) : (
-              <div className="py-16 text-center text-xs text-[#64748B]">
+              <div className="py-16 text-center text-xs text-slate-500">
                 Select an email log entry to inspect its real SMTP delivery status, error diagnostics, and full dispatch body.
               </div>
             )}
@@ -738,7 +742,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
   if (mode === 'team') {
     if (!isAdmin) {
       return (
-        <div className="rounded-lg border border-[#E2E8F0] bg-white p-8 text-center text-xs text-[#64748B]">
+        <div className="rounded-2xl border border-slate-200/70 bg-white shadow-sm p-10 text-center text-sm text-slate-500">
           Team &amp; Access management is restricted to System Administrator accounts.
         </div>
       );
@@ -748,84 +752,86 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
 
     return (
       <div className="space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold text-[#0F172A]">Team &amp; Access Management</h1>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              Review pending staff access requests, record approval provenance, enforce strict RBAC boundaries, and manage workspace accounts in SQLite.
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-[#111827]">
+              Team &amp; Access
+            </h1>
+            <p className="text-sm text-slate-500 mt-1">
+              Review staff access requests, manage role boundaries, and maintain workspace accounts.
             </p>
           </div>
           {pendingUsersCount > 0 && (
-            <div className="inline-flex items-center gap-2 rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3 py-1.5 text-xs font-semibold text-[#92400E]">
-              <Clock className="h-3.5 w-3.5 text-[#D97706]" />
-              <span className="font-mono tabular-nums">{pendingUsersCount}</span>
+            <div className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3.5 py-1.5 text-xs font-medium text-amber-800 border border-amber-200/70">
+              <Clock className="h-3.5 w-3.5 text-amber-600" />
+              <span className="font-mono tabular-nums font-semibold">{pendingUsersCount}</span>
               <span>Pending Access Request{pendingUsersCount > 1 ? 's' : ''}</span>
             </div>
           )}
         </div>
 
         {error && (
-          <div className="flex items-center gap-2 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#B91C1C]">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+          <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+            <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
             <span>{error}</span>
           </div>
         )}
 
         {/* Role Definition & Access Permissions Reference Card */}
-        <section className="rounded-lg border border-[#E2E8F0] bg-white overflow-hidden">
-          <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 text-xs font-bold text-[#0F172A]">
-              <Shield className="h-4 w-4 text-[#0F766E]" />
+        <section className="rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
+          <div className="border-b border-slate-200/70 bg-slate-50/80 px-6 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#111827]">
+              <Shield className="h-4 w-4 text-[#C8102E]" />
               <span>Role Definition &amp; Access Permissions</span>
             </div>
-            <span className="text-[11px] text-[#64748B]">
-              Enforced across every API route (HTTP 403 Forbidden) and UI control
+            <span className="text-[11px] text-slate-500">
+              Enforced across every API route and UI control
             </span>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0]">
+          <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/70">
             {(['administrator', 'manager'] as StaffRole[]).map((roleKey) => {
               const meta = ROLE_META[roleKey];
               return (
-                <div key={roleKey} className="p-5 space-y-3.5">
+                <div key={roleKey} className="p-6 space-y-3.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="inline-flex items-center gap-2 text-sm font-bold text-[#0F172A]">
+                    <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#111827]">
                       {roleKey === 'administrator' ? (
-                        <Shield className="h-4 w-4 text-[#0F766E] shrink-0" />
+                        <Shield className="h-4 w-4 text-[#C8102E] shrink-0" />
                       ) : (
-                        <Eye className="h-4 w-4 text-[#475569] shrink-0" />
+                        <Eye className="h-4 w-4 text-slate-500 shrink-0" />
                       )}
                       <span>{meta.title}</span>
                     </div>
-                    <span className="font-mono text-[11px] font-semibold text-[#64748B]">
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 font-mono text-[11px] font-medium text-slate-600">
                       {roleKey}
                     </span>
                   </div>
 
-                  <p className="text-xs text-[#475569] leading-relaxed">{meta.summary}</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{meta.summary}</p>
 
                   <div className="space-y-1.5 pt-1">
-                    <div className="text-[11px] font-semibold text-[#0F766E]">
+                    <div className="text-[11px] font-semibold text-emerald-700">
                       Allowed Permissions
                     </div>
-                    <ul className="space-y-1.5 text-xs text-[#334155]">
+                    <ul className="space-y-1.5 text-xs text-slate-700">
                       {meta.allowed.map((item) => (
                         <li key={item} className="flex items-start gap-2">
-                          <Check className="h-3.5 w-3.5 text-[#15803D] shrink-0 mt-0.5" />
+                          <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
                           <span>{item}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <div className="space-y-1.5 pt-2 border-t border-[#F1F5F9]">
-                    <div className="text-[11px] font-semibold text-[#B91C1C]">
+                  <div className="space-y-1.5 pt-2.5 border-t border-slate-100">
+                    <div className="text-[11px] font-semibold text-rose-700">
                       Access Limits &amp; Restrictions
                     </div>
-                    <ul className="space-y-1.5 text-xs text-[#475569]">
+                    <ul className="space-y-1.5 text-xs text-slate-600">
                       {meta.restricted.map((item) => (
                         <li key={item} className="flex items-start gap-2">
-                          <Lock className="h-3.5 w-3.5 text-[#B91C1C] shrink-0 mt-0.5" />
+                          <Lock className="h-3.5 w-3.5 text-rose-600 shrink-0 mt-0.5" />
                           <span>{item}</span>
                         </li>
                       ))}
@@ -840,42 +846,45 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
         {/* Create User Form (Directly Approved by Current Administrator) */}
         <form
           onSubmit={handleCreateUser}
-          className="rounded-lg border border-[#E2E8F0] bg-white p-5 space-y-4"
+          className="rounded-2xl border border-slate-200/70 bg-white shadow-sm p-6 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0F172A]">
-              <UserPlus className="h-4 w-4 text-[#0F766E]" />
+            <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#111827]">
+              <UserPlus className="h-4 w-4 text-[#C8102E]" />
               <span>Create Directly Approved Staff Account</span>
             </div>
-            <span className="text-[11px] text-[#64748B]">
-              Automatically records <span className="font-mono text-[#334155]">Approved By: {currentUser.name} ({currentUser.email})</span>
+            <span className="text-[11px] text-slate-500">
+              Automatically records{' '}
+              <span className="font-mono text-slate-700">
+                Approved By: {currentUser.name} ({currentUser.email})
+              </span>
             </span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
             <div>
-              <label className="block text-[11px] font-semibold text-[#475569] mb-1">Full Name</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">Full Name</label>
               <input
                 type="text"
                 required
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Enter full name"
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A]"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827] placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#475569] mb-1">Work Email</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">Work Email</label>
               <input
                 type="email"
                 required
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                placeholder="name@yourcompany.com"
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A]"
+                placeholder="name@tjwang.com.my"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827] placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#475569] mb-1">Password (min 6 chars)</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">Password (min 6 chars)</label>
               <input
                 type="password"
                 required
@@ -883,15 +892,15 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="Set login password"
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A]"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827] placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#475569] mb-1">Department</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">Department</label>
               <select
                 value={newDept}
                 onChange={(e) => setNewDept(e.target.value)}
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A]"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
               >
                 {DEPARTMENTS.map((d) => (
                   <option key={d} value={d}>
@@ -901,22 +910,22 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#475569] mb-1">Access Role</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">Access Role</label>
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as StaffRole)}
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-semibold text-[#0F172A]"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-[#111827] focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
               >
                 <option value="manager">Hiring Manager (View Only)</option>
                 <option value="administrator">System Administrator (Full Access)</option>
               </select>
             </div>
           </div>
-          <div className="flex justify-end">
+          <div className="flex justify-end pt-1">
             <button
               type="submit"
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A00D24] transition-colors disabled:opacity-50 cursor-pointer shadow-xs"
             >
               <UserPlus className="h-3.5 w-3.5" />
               Create &amp; Approve Account
@@ -925,13 +934,13 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
         </form>
 
         {/* Staff Accounts & Approval Table */}
-        <div className="rounded-lg border border-[#E2E8F0] bg-white overflow-hidden">
-          <div className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 text-xs font-bold text-[#0F172A]">
-              <Users className="h-4 w-4 text-[#0F766E]" />
+        <div className="rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
+          <div className="border-b border-slate-200/70 bg-slate-50/80 px-6 py-3.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#111827]">
+              <Users className="h-4 w-4 text-[#C8102E]" />
               <span>Registered Workspace Users ({staffUsers.length})</span>
             </div>
-            <div className="text-[11px] text-[#64748B] font-mono tabular-nums">
+            <div className="text-[11px] text-slate-500 font-mono tabular-nums">
               {staffUsers.filter((u) => u.status === 'approved').length} Approved ·{' '}
               {pendingUsersCount} Pending ·{' '}
               {staffUsers.filter((u) => u.status === 'rejected').length} Rejected
@@ -940,18 +949,18 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#E2E8F0] bg-[#FAFBFC] text-[11px] uppercase tracking-wider text-[#64748B]">
+              <thead className="border-b border-slate-200/70 bg-slate-50/60 text-[11px] uppercase tracking-wider text-slate-500">
                 <tr>
-                  <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Name &amp; Email</th>
-                  <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Role</th>
-                  <th className="px-4 py-2.5 font-semibold">Access Limits</th>
-                  <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Status</th>
-                  <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Approved By</th>
-                  <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Approved Date</th>
-                  <th className="px-4 py-2.5 font-semibold text-right whitespace-nowrap">Actions</th>
+                  <th className="px-5 py-3 font-semibold whitespace-nowrap">Name &amp; Email</th>
+                  <th className="px-4 py-3 font-semibold whitespace-nowrap">Role</th>
+                  <th className="px-4 py-3 font-semibold">Access Limits</th>
+                  <th className="px-4 py-3 font-semibold whitespace-nowrap">Status</th>
+                  <th className="px-4 py-3 font-semibold whitespace-nowrap">Approved By</th>
+                  <th className="px-4 py-3 font-semibold whitespace-nowrap">Approved Date</th>
+                  <th className="px-5 py-3 font-semibold text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0]">
+              <tbody className="divide-y divide-slate-100">
                 {staffUsers.map((u) => {
                   const isSelf = u.id === currentUser.id;
                   const effectiveRole: StaffRole =
@@ -965,108 +974,108 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                       key={u.id}
                       className={
                         u.status === 'pending'
-                          ? 'bg-[#FFFBEB]/50 hover:bg-[#FFFBEB]'
-                          : 'hover:bg-[#FAFBFC]'
+                          ? 'bg-amber-50/40 hover:bg-amber-50/70 transition-colors'
+                          : 'hover:bg-slate-50/80 transition-colors'
                       }
                     >
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-semibold text-[#0F172A]">
+                      <td className="px-5 py-3.5 align-top">
+                        <div className="font-semibold text-[#111827]">
                           {u.name}{' '}
                           {isSelf && (
-                            <span className="text-[11px] font-mono text-[#0F766E]">(You)</span>
+                            <span className="text-[11px] font-mono text-[#C8102E]">(You)</span>
                           )}
                         </div>
-                        <div className="font-mono text-[11px] text-[#334155] mt-0.5">{u.email}</div>
-                        <div className="text-[11px] text-[#64748B] mt-0.5">{u.department}</div>
+                        <div className="font-mono text-[11px] text-slate-600 mt-0.5">{u.email}</div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">{u.department}</div>
                       </td>
 
-                      <td className="px-4 py-3 align-top whitespace-nowrap">
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap">
                         <select
                           value={effectiveRole}
                           disabled={busy || u.status === 'rejected'}
                           onChange={(e) => handleRoleChange(u, e.target.value as StaffRole)}
-                          className="rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-xs font-semibold text-[#0F172A] disabled:opacity-60"
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#111827] focus:border-[#C8102E] focus:outline-none disabled:opacity-60"
                         >
                           <option value="administrator">System Administrator</option>
                           <option value="manager">Hiring Manager (View Only)</option>
                         </select>
                         {u.status === 'pending' && (
-                          <div className="text-[10px] text-[#92400E] mt-1">
+                          <div className="text-[10px] text-amber-800 mt-1">
                             Confirm role before approving
                           </div>
                         )}
                       </td>
 
-                      <td className="px-4 py-3 align-top text-[11px] text-[#475569] max-w-[230px] leading-snug">
+                      <td className="px-4 py-3.5 align-top text-[11px] text-slate-600 max-w-[230px] leading-snug">
                         {ROLE_META[effectiveRole].accessLimits}
                       </td>
 
-                      <td className="px-4 py-3 align-top whitespace-nowrap space-y-1">
+                      <td className="px-4 py-3.5 align-top whitespace-nowrap space-y-1.5">
                         <div>
                           {u.status === 'approved' ? (
-                            <span className="inline-flex items-center gap-1 font-semibold text-[#15803D]">
-                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-700">
+                              <CheckCircle2 className="h-3 w-3 shrink-0" />
                               <span>Approved</span>
                             </span>
                           ) : u.status === 'pending' ? (
-                            <span className="inline-flex items-center gap-1 font-semibold text-[#B45309]">
-                              <Clock className="h-3.5 w-3.5 shrink-0" />
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 font-medium text-amber-700">
+                              <Clock className="h-3 w-3 shrink-0" />
                               <span>Pending</span>
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 font-semibold text-[#DC2626]">
-                              <XCircle className="h-3.5 w-3.5 shrink-0" />
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 font-medium text-rose-700">
+                              <XCircle className="h-3 w-3 shrink-0" />
                               <span>Rejected</span>
                             </span>
                           )}
                         </div>
                         <div className="font-mono text-[10px]">
                           {u.two_fa_change_status === 'pending_admin_approval' ? (
-                            <span className="text-[#B45309] font-semibold">
+                            <span className="text-amber-700 font-semibold">
                               2FA Change Pending
                             </span>
                           ) : (
-                            <span className="text-[#64748B]">
+                            <span className="text-slate-500">
                               2FA {u.two_fa_enabled ? `Locked · ${u.two_fa_method}` : 'Disabled (Locked)'}
                             </span>
                           )}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3 align-top text-[11px] text-[#334155]">
+                      <td className="px-4 py-3.5 align-top text-[11px] text-slate-700">
                         {u.status === 'pending' ? (
-                          <span className="text-[#94A3B8]">Awaiting Admin</span>
+                          <span className="text-slate-400">Awaiting Admin</span>
                         ) : (
                           <span className="font-medium">{u.approved_by || 'Initial System Setup'}</span>
                         )}
                         {u.two_fa_approved_by && (
-                          <div className="text-[10px] text-[#64748B] mt-0.5">
+                          <div className="text-[10px] text-slate-500 mt-0.5">
                             2FA: {u.two_fa_approved_by}
                           </div>
                         )}
                       </td>
 
-                      <td className="px-4 py-3 align-top font-mono text-[11px] text-[#475569] whitespace-nowrap tabular-nums">
+                      <td className="px-4 py-3.5 align-top font-mono text-[11px] text-slate-600 whitespace-nowrap tabular-nums">
                         {u.status === 'pending' ? '—' : approvedDateDisplay}
                       </td>
 
-                      <td className="px-4 py-3 align-top text-right whitespace-nowrap">
+                      <td className="px-5 py-3.5 align-top text-right whitespace-nowrap">
                         {isSelf ? (
-                          <span className="text-[11px] text-[#94A3B8]">Current Session</span>
+                          <span className="text-[11px] text-slate-400">Current Session</span>
                         ) : confirmDeleteUserId === u.id ? (
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               disabled={busy}
                               onClick={() => handleDeleteUser(u)}
-                              className="rounded bg-[#DC2626] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#B91C1C] cursor-pointer"
+                              className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 cursor-pointer"
                             >
                               Confirm Delete
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteUserId(null)}
-                              className="rounded border border-[#CBD5E1] px-2 py-1 text-[11px] text-[#475569] cursor-pointer"
+                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] text-slate-600 hover:bg-slate-50 cursor-pointer"
                             >
                               Cancel
                             </button>
@@ -1077,7 +1086,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                               type="button"
                               disabled={busy}
                               onClick={() => void handleApproveUser(u)}
-                              className="inline-flex items-center gap-1 rounded bg-[#0F766E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#115E59] disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-[#C8102E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#A00D24] disabled:opacity-50 cursor-pointer"
                             >
                               <UserCheck className="h-3 w-3" />
                               <span>Approve</span>
@@ -1086,7 +1095,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                               type="button"
                               disabled={busy}
                               onClick={() => void handleRejectUser(u)}
-                              className="inline-flex items-center gap-1 rounded border border-[#FECACA] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
                             >
                               <XCircle className="h-3 w-3" />
                               <span>Reject</span>
@@ -1098,7 +1107,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                               type="button"
                               disabled={busy}
                               onClick={() => void handleApproveUser(u)}
-                              className="inline-flex items-center gap-1 rounded border border-[#0F766E]/40 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F766E] hover:bg-[#F0FDFA] disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#C8102E]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#C8102E] hover:bg-[#C8102E]/5 disabled:opacity-50 cursor-pointer"
                             >
                               <UserCheck className="h-3 w-3" />
                               <span>Approve</span>
@@ -1107,7 +1116,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                               type="button"
                               disabled={busy}
                               onClick={() => setConfirmDeleteUserId(u.id)}
-                              className="inline-flex items-center gap-1 rounded border border-[#FECACA] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
                             >
                               <Trash2 className="h-3 w-3" />
                               <span>Delete</span>
@@ -1119,7 +1128,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                               type="button"
                               disabled={busy}
                               onClick={() => void handleRejectUser(u)}
-                              className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-medium text-[#475569] hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 cursor-pointer"
                             >
                               Suspend
                             </button>
@@ -1127,7 +1136,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                               type="button"
                               disabled={busy}
                               onClick={() => setConfirmDeleteUserId(u.id)}
-                              className="inline-flex items-center gap-1 rounded border border-[#FECACA] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50 cursor-pointer"
                             >
                               <Trash2 className="h-3 w-3" />
                               <span>Delete</span>
@@ -1161,18 +1170,20 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
 
   // TAMPER-EVIDENT IMMUTABLE AUDIT TRAIL VIEW (BOTH ROLES; CSV DOWNLOAD FOR ADMINISTRATOR ONLY)
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-bold text-[#0F172A]">User Activity Audit Trail</h1>
-            <span className="inline-flex items-center gap-1.5 rounded border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-0.5 text-[11px] font-mono font-semibold text-[#334155]">
-              <Lock className="h-3 w-3 text-[#0F766E]" />
+            <h1 className="font-display text-2xl font-semibold tracking-tight text-[#111827]">
+              Audit Trail
+            </h1>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-0.5 text-[11px] font-medium text-slate-600 shadow-xs">
+              <Lock className="h-3 w-3 text-[#C8102E]" />
               Tamper-Proof Audit Trail • Deletion Disabled
             </span>
           </div>
-          <p className="text-xs text-[#64748B]">
-            Append-only SQLite activity ledger recording logins, page visits, AI resume screening, candidate lifecycle updates, documents, interviews, offers, emails, and exports.
+          <p className="text-sm text-slate-500">
+            Immutable activity ledger recording logins, candidate lifecycle updates, documents, interviews, offers, emails, and exports.
           </p>
         </div>
 
@@ -1181,7 +1192,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
             type="button"
             disabled={downloadingAuditCsv}
             onClick={handleDownloadAuditCsv}
-            className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50 cursor-pointer shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A00D24] transition-colors disabled:opacity-50 cursor-pointer shrink-0 shadow-xs"
           >
             {downloadingAuditCsv ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1194,37 +1205,37 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
       </div>
 
       {auditError && (
-        <div className="flex items-center gap-2 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#B91C1C]">
-          <AlertCircle className="h-4 w-4 shrink-0" />
+        <div className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
+          <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
           <span>{auditError}</span>
         </div>
       )}
 
       {/* Multi-Filter Toolbar */}
-      <div className="rounded-lg border border-[#E2E8F0] bg-white p-4 space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+      <div className="rounded-2xl border border-slate-200/70 bg-white shadow-sm p-5 space-y-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
           <div className="lg:col-span-2">
-            <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
               Search Activity
             </label>
             <div className="relative">
-              <Search className="h-3.5 w-3.5 text-[#94A3B8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={auditFilters.search}
                 onChange={(e) => setAuditFilters((prev) => ({ ...prev, search: e.target.value }))}
                 placeholder="User, target, details, or IP..."
-                className="w-full rounded-md border border-[#CBD5E1] bg-white pl-8 pr-3 py-1.5 text-xs text-[#0F172A] placeholder:text-[#94A3B8] focus:border-[#0F766E] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 py-2 text-xs text-[#111827] placeholder:text-slate-400 focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-[#475569] mb-1">Role</label>
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">Role</label>
             <select
               value={auditFilters.role}
               onChange={(e) => setAuditFilters((prev) => ({ ...prev, role: e.target.value }))}
-              className="w-full rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-[#111827] focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
             >
               <option value="">All Roles</option>
               <option value="administrator">Administrator</option>
@@ -1235,7 +1246,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
               Page Visited
             </label>
             <select
@@ -1243,7 +1254,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
               onChange={(e) =>
                 setAuditFilters((prev) => ({ ...prev, page_visited: e.target.value }))
               }
-              className="w-full rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-[#111827] focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
             >
               <option value="">All Pages</option>
               {auditFacets.pages.map((page) => (
@@ -1255,7 +1266,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-[#475569] mb-1">
+            <label className="block text-[11px] font-medium text-slate-600 mb-1">
               Action Taken
             </label>
             <select
@@ -1263,7 +1274,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
               onChange={(e) =>
                 setAuditFilters((prev) => ({ ...prev, action_taken: e.target.value }))
               }
-              className="w-full rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-mono text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
+              className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs font-mono text-[#111827] focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
             >
               <option value="">All Actions</option>
               {auditFacets.actions.map((action) => (
@@ -1276,34 +1287,34 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block text-[11px] font-semibold text-[#475569] mb-1">From</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">From</label>
               <input
                 type="date"
                 value={auditFilters.date_from}
                 onChange={(e) =>
                   setAuditFilters((prev) => ({ ...prev, date_from: e.target.value }))
                 }
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-1.5 text-xs font-mono text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-mono text-[#111827] focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#475569] mb-1">To</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">To</label>
               <input
                 type="date"
                 value={auditFilters.date_to}
                 onChange={(e) => setAuditFilters((prev) => ({ ...prev, date_to: e.target.value }))}
-                className="w-full rounded-md border border-[#CBD5E1] bg-white px-2 py-1.5 text-xs font-mono text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-mono text-[#111827] focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15"
               />
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9] text-[11px] text-[#64748B]">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
           <div className="flex items-center gap-2 font-mono tabular-nums">
-            {loadingAudit && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F766E]" />}
+            {loadingAudit && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C8102E]" />}
             <span>
-              Showing <strong className="text-[#0F172A]">{filteredAuditLogs.length}</strong> of{' '}
-              <strong className="text-[#0F172A]">{auditTotalCount}</strong> immutable event(s)
+              Showing <strong className="text-[#111827]">{filteredAuditLogs.length}</strong> of{' '}
+              <strong className="text-[#111827]">{auditTotalCount}</strong> immutable event(s)
             </span>
           </div>
 
@@ -1311,7 +1322,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
             <button
               type="button"
               onClick={() => setAuditFilters(EMPTY_AUDIT_FILTERS)}
-              className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] bg-white px-2.5 py-1 text-[11px] font-medium text-[#334155] hover:bg-[#F8FAFC] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
             >
               <RotateCcw className="h-3 w-3" />
               Reset Filters
@@ -1321,24 +1332,24 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
       </div>
 
       {/* Immutable 7-Column Activity Table (Zero Delete/Edit/Clear Controls) */}
-      <div className="rounded-lg border border-[#E2E8F0] bg-white overflow-hidden">
+      <div className="rounded-2xl border border-slate-200/70 bg-white shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[11px] uppercase tracking-wider text-[#64748B]">
+            <thead className="border-b border-slate-200/70 bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Timestamp</th>
-                <th className="px-4 py-2.5 font-semibold whitespace-nowrap">User &amp; Role</th>
-                <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Page Visited</th>
-                <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Action Taken</th>
-                <th className="px-4 py-2.5 font-semibold whitespace-nowrap">Target</th>
-                <th className="px-4 py-2.5 font-semibold">Details</th>
-                <th className="px-4 py-2.5 font-semibold whitespace-nowrap">IP Address</th>
+                <th className="px-5 py-3 font-semibold whitespace-nowrap">Timestamp</th>
+                <th className="px-4 py-3 font-semibold whitespace-nowrap">User &amp; Role</th>
+                <th className="px-4 py-3 font-semibold whitespace-nowrap">Page Visited</th>
+                <th className="px-4 py-3 font-semibold whitespace-nowrap">Action Taken</th>
+                <th className="px-4 py-3 font-semibold whitespace-nowrap">Target</th>
+                <th className="px-4 py-3 font-semibold">Details</th>
+                <th className="px-5 py-3 font-semibold whitespace-nowrap">IP Address</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0]">
+            <tbody className="divide-y divide-slate-100">
               {filteredAuditLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-xs text-[#64748B]">
+                  <td colSpan={7} className="px-4 py-12 text-center text-xs text-slate-500">
                     {loadingAudit
                       ? 'Loading audit trail records...'
                       : hasActiveAuditFilters
@@ -1354,32 +1365,32 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                     AUDIT_ROLE_LABELS[log.actor_role] || log.actor_role;
 
                   return (
-                    <tr key={log.id} className="hover:bg-[#FAFBFC] align-top">
+                    <tr key={log.id} className="hover:bg-slate-50/80 transition-colors align-top">
                       <td
-                        className="px-4 py-2.5 font-mono text-[11px] text-[#475569] whitespace-nowrap tabular-nums"
+                        className="px-5 py-3 font-mono text-[11px] text-slate-600 whitespace-nowrap tabular-nums"
                         title={ts.iso}
                       >
-                        <div className="font-medium text-[#0F172A]">{ts.display}</div>
-                        <div className="text-[10px] text-[#94A3B8]">#{log.id}</div>
+                        <div className="font-medium text-[#111827]">{ts.display}</div>
+                        <div className="text-[10px] text-slate-400">#{log.id}</div>
                       </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap">
-                        <div className="font-semibold text-[#0F172A]">{log.actor_name}</div>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="font-semibold text-[#111827]">{log.actor_name}</div>
                         <div
                           className={`text-[10px] font-mono ${
                             log.actor_role === 'administrator'
-                              ? 'text-[#0F766E]'
+                              ? 'text-[#C8102E]'
                               : log.actor_role === 'candidate_portal'
-                                ? 'text-[#1D4ED8]'
-                                : 'text-[#64748B]'
+                                ? 'text-blue-700'
+                                : 'text-slate-500'
                           }`}
                         >
                           {roleLabel}
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 font-medium text-[#334155] whitespace-nowrap">
+                      <td className="px-4 py-3 font-medium text-slate-700 whitespace-nowrap">
                         {log.page_visited}
                       </td>
-                      <td className="px-4 py-2.5 whitespace-nowrap">
+                      <td className="px-4 py-3 whitespace-nowrap">
                         <span
                           className={`font-mono text-[11px] font-semibold ${getActionToneClass(
                             log.action_taken
@@ -1388,16 +1399,16 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                           {log.action_taken}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-[#334155] max-w-[200px]">
+                      <td className="px-4 py-3 text-slate-700 max-w-[200px]">
                         <div className="truncate font-medium" title={log.target_entity || undefined}>
                           {log.target_entity || '—'}
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-[#334155] min-w-[240px]">
+                      <td className="px-4 py-3 text-slate-700 min-w-[240px]">
                         <div className="leading-relaxed">{log.details}</div>
                         {browserSummary && (
                           <div
-                            className="mt-0.5 text-[10px] font-mono text-[#94A3B8] truncate max-w-[320px]"
+                            className="mt-0.5 text-[10px] font-mono text-slate-400 truncate max-w-[320px]"
                             title={log.user_agent}
                           >
                             Client: {browserSummary}
@@ -1405,7 +1416,7 @@ export const CommunicationsAndAuditView: React.FC<CommunicationsAndAuditViewProp
                         )}
                       </td>
                       <td
-                        className="px-4 py-2.5 font-mono text-[11px] text-[#64748B] whitespace-nowrap tabular-nums"
+                        className="px-5 py-3 font-mono text-[11px] text-slate-500 whitespace-nowrap tabular-nums"
                         title={log.user_agent || undefined}
                       >
                         {log.ip_address || '—'}

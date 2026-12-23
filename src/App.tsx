@@ -663,10 +663,10 @@ export default function App() {
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: 'dashboard', label: 'Pipeline Dashboard', icon: LayoutDashboard },
-    { id: 'candidates', label: 'Candidate Database', icon: Database },
-    { id: 'interviews', label: 'Interview Calendar', icon: Calendar },
+    { id: 'candidates', label: 'Candidates', icon: Database },
+    { id: 'interviews', label: 'Interviews', icon: Calendar },
     { id: 'portal', label: 'Candidate Portal', icon: Globe },
-    { id: 'emails', label: 'Email Automation', icon: Mail },
+    { id: 'emails', label: 'Communications', icon: Mail },
     ...(isAdmin ? [{ id: 'team' as NavTab, label: 'Team & Access', icon: Users }] : []),
     { id: 'audit', label: 'Audit Trail', icon: Shield },
   ];
@@ -675,37 +675,40 @@ export default function App() {
 
   return (
     <ErrorBoundary>
-      <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A] flex flex-col lg:flex-row">
+      <div className="min-h-screen bg-[#F8FAFC] text-[#111827] flex flex-col lg:flex-row">
         {/* Left Sidebar */}
-        <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[#E2E8F0] bg-white flex flex-col">
-          <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
+        <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200/80 bg-white flex flex-col">
+          <div className="px-6 py-5 border-b border-slate-200/80 flex items-center justify-between">
+            <div className="flex items-center gap-3">
               <img
                 src="/tjw-logo.png"
-                alt="TJW HR - Recruitment"
-                className="h-9 w-auto object-contain shrink-0"
+                alt="TJW Logo"
+                referrerPolicy="no-referrer"
+                className="h-10 w-auto object-contain shrink-0"
               />
               <div>
-                <div className="text-sm font-bold text-[#0F172A] leading-tight">TJW HR - Recruitment</div>
-                <div className="text-[11px] text-[#64748B]">Enterprise ATS · SQLite</div>
+                <div className="font-display text-sm font-semibold text-[#111827] leading-tight">
+                  TJW HR
+                </div>
+                <div className="text-xs text-slate-400 mt-0.5">Recruitment</div>
               </div>
             </div>
           </div>
 
           {isAdmin && (
-            <div className="p-3">
+            <div className="px-4 pt-4 pb-2">
               <button
                 type="button"
                 onClick={() => setShowIntakeModal(true)}
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-md bg-[#0F766E] px-3 py-2 text-xs font-semibold text-white hover:bg-[#115E59] transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#C8102E] px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-[#A00D24] shadow-2xs transition-colors cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
-                New Candidate Intake
+                New Candidate
               </button>
             </div>
           )}
 
-          <nav className="flex-1 px-3 py-2 space-y-0.5 overflow-x-auto lg:overflow-visible flex lg:flex-col gap-1 lg:gap-0">
+          <nav className="flex-1 px-4 py-3 space-y-1 overflow-x-auto lg:overflow-visible flex lg:flex-col gap-1 lg:gap-0">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -714,23 +717,31 @@ export default function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                  className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-[#F0FDFA] text-[#0F766E]'
-                      : 'text-[#475569] hover:bg-[#F8FAFC] hover:text-[#0F172A]'
+                      ? 'bg-[#C8102E]/10 text-[#C8102E] font-medium'
+                      : 'text-slate-600 font-normal hover:bg-slate-50 hover:text-[#111827]'
                   }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#0F766E]' : 'text-[#64748B]'}`} />
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      active ? 'text-[#C8102E]' : 'text-slate-400'
+                    }`}
+                  />
                   <span>{item.label}</span>
                   {item.id === 'candidates' && candidates.length > 0 && (
-                    <span className="ml-auto font-mono text-[11px] text-[#64748B] tabular-nums">
+                    <span
+                      className={`ml-auto font-mono text-[11px] tabular-nums ${
+                        active ? 'text-[#C8102E]/80' : 'text-slate-400'
+                      }`}
+                    >
                       {candidates.length}
                     </span>
                   )}
                   {item.id === 'team' && pendingApprovalCount > 0 && (
                     <span
                       title={`${pendingApprovalCount} pending staff access request(s)`}
-                      className="ml-auto font-mono text-[11px] font-bold text-[#B45309] tabular-nums"
+                      className="ml-auto font-mono text-[11px] font-semibold text-amber-700 tabular-nums"
                     >
                       {pendingApprovalCount} pending
                     </span>
@@ -741,7 +752,7 @@ export default function App() {
           </nav>
 
           {/* Staff Profile Footer */}
-          <div className="border-t border-[#E2E8F0] p-4 space-y-2.5 bg-[#FAFBFC]">
+          <div className="border-t border-slate-200/80 px-5 py-4 bg-slate-50/60">
             <div className="flex items-start justify-between gap-2">
               <button
                 type="button"
@@ -749,11 +760,17 @@ export default function App() {
                 className="min-w-0 text-left group cursor-pointer"
                 title="View Role Definition & Access Permissions"
               >
-                <div className="text-xs font-bold text-[#0F172A] truncate group-hover:text-[#0F766E] transition-colors">
+                <div className="text-xs font-semibold text-[#111827] truncate group-hover:text-[#C8102E] transition-colors">
                   {staffUser.name}
                 </div>
-                <div className="text-[11px] text-[#64748B] truncate font-mono">{staffUser.email}</div>
-                <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-[#0F766E]">
+                <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                  {staffUser.email}
+                </div>
+                <div
+                  className={`mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium ${
+                    isAdmin ? 'text-[#C8102E]' : 'text-slate-500'
+                  }`}
+                >
                   {isAdmin ? <Shield className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                   <span>{roleMeta.badgeLabel}</span>
                 </div>
@@ -762,7 +779,7 @@ export default function App() {
                 type="button"
                 onClick={handleLogout}
                 title="Sign out"
-                className="rounded p-1.5 text-[#64748B] hover:bg-[#E2E8F0]/60 hover:text-[#DC2626] cursor-pointer"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/60 hover:text-[#C8102E] transition-colors cursor-pointer"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -773,26 +790,24 @@ export default function App() {
         {/* Main Workspace */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Top Utility Bar with Interactive Role Permissions Profile Menu */}
-          <header className="h-14 border-b border-[#E2E8F0] bg-white px-6 flex items-center justify-between gap-4 relative">
-            <div className="text-xs text-[#64748B] truncate">
-              <span className="font-semibold text-[#0F172A]">
+          <header className="h-16 sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur px-6 lg:px-8 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="font-display text-base font-semibold tracking-tight text-[#111827] truncate">
                 {navItems.find((n) => n.id === activeTab)?.label}
-              </span>
-              <span className="mx-2 text-[#CBD5E1]">/</span>
-              <span>Malaysian 15-Stage Recruitment Operations</span>
+              </h1>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2.5 shrink-0">
               {/* Interactive User Profile & Role Permissions Menu */}
               <div className="relative" ref={profileMenuRef}>
                 <button
                   type="button"
                   onClick={() => setProfileMenuOpen((prev) => !prev)}
                   aria-expanded={profileMenuOpen}
-                  className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     isAdmin
-                      ? 'border-[#0F766E]/30 bg-[#F0FDFA] text-[#0F766E] hover:bg-[#CCFBF1]/60'
-                      : 'border-[#CBD5E1] bg-[#F8FAFC] text-[#334155] hover:bg-[#F1F5F9]'
+                      ? 'border-[#C8102E]/20 bg-[#C8102E]/[0.06] text-[#C8102E] hover:bg-[#C8102E]/10'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   {isAdmin ? <Shield className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -803,27 +818,29 @@ export default function App() {
                 </button>
 
                 {profileMenuOpen && (
-                  <div className="absolute right-0 mt-2 w-[360px] max-w-[calc(100vw-2rem)] rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-40 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-start justify-between gap-2">
+                  <div className="absolute right-0 mt-2 w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-slate-200/80 bg-white shadow-lg z-40 overflow-hidden">
+                    <div className="px-4 py-3.5 border-b border-slate-200/80 bg-slate-50/80 flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-xs font-bold text-[#0F172A] truncate">{staffUser.name}</div>
-                        <div className="text-[11px] font-mono text-[#475569] truncate">
+                        <div className="text-xs font-semibold text-[#111827] truncate">
+                          {staffUser.name}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500 truncate mt-0.5">
                           {staffUser.email}
                         </div>
-                        <div className="text-[11px] text-[#64748B] mt-0.5">
+                        <div className="text-[11px] text-slate-500 mt-0.5">
                           {staffUser.department}
                           {staffUser.approved_by && (
                             <>
                               {' '}
                               · Approved by{' '}
-                              <span className="text-[#334155] font-medium">
+                              <span className="text-slate-700 font-medium">
                                 {staffUser.approved_by}
                               </span>
                             </>
                           )}
                         </div>
                         {staffUser.approved_at && (
-                          <div className="text-[10px] font-mono text-[#64748B] mt-0.5 tabular-nums">
+                          <div className="text-[10px] font-mono text-slate-400 mt-0.5 tabular-nums">
                             Approved: {formatApprovalDateShort(staffUser.approved_at)}
                           </div>
                         )}
@@ -831,7 +848,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setProfileMenuOpen(false)}
-                        className="rounded p-1 text-[#64748B] hover:bg-[#E2E8F0]/60 cursor-pointer"
+                        className="rounded-lg p-1 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700 cursor-pointer"
                         aria-label="Close profile menu"
                       >
                         <X className="h-3.5 w-3.5" />
@@ -841,37 +858,37 @@ export default function App() {
                     {/* Role Definition & Access Permissions Reference Card */}
                     <div className="p-4 space-y-3 max-h-[65vh] overflow-y-auto">
                       <div>
-                        <div className="text-[11px] font-bold text-[#0F172A]">
+                        <div className="text-[11px] font-semibold text-[#111827]">
                           Role Definition &amp; Access Permissions
                         </div>
-                        <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
+                        <div className="mt-1 inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8102E]">
                           {isAdmin ? <Shield className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                           <span>{roleMeta.title}</span>
                         </div>
                       </div>
 
                       <div className="space-y-1">
-                        <div className="text-[11px] font-semibold text-[#15803D]">
+                        <div className="text-[11px] font-semibold text-emerald-700">
                           Permitted Actions
                         </div>
-                        <ul className="space-y-1 text-[11px] text-[#334155] leading-snug">
+                        <ul className="space-y-1 text-[11px] text-slate-600 leading-snug">
                           {roleMeta.allowed.map((item) => (
                             <li key={item} className="flex items-start gap-1.5">
-                              <Check className="h-3 w-3 text-[#15803D] shrink-0 mt-0.5" />
+                              <Check className="h-3 w-3 text-emerald-600 shrink-0 mt-0.5" />
                               <span>{item}</span>
                             </li>
                           ))}
                         </ul>
                       </div>
 
-                      <div className="space-y-1 pt-2 border-t border-[#F1F5F9]">
-                        <div className="text-[11px] font-semibold text-[#B91C1C]">
+                      <div className="space-y-1 pt-2 border-t border-slate-100">
+                        <div className="text-[11px] font-semibold text-[#C8102E]">
                           Access Restrictions
                         </div>
-                        <ul className="space-y-1 text-[11px] text-[#475569] leading-snug">
+                        <ul className="space-y-1 text-[11px] text-slate-500 leading-snug">
                           {roleMeta.restricted.map((item) => (
                             <li key={item} className="flex items-start gap-1.5">
-                              <Lock className="h-3 w-3 text-[#B91C1C] shrink-0 mt-0.5" />
+                              <Lock className="h-3 w-3 text-[#C8102E] shrink-0 mt-0.5" />
                               <span>{item}</span>
                             </li>
                           ))}
@@ -879,22 +896,22 @@ export default function App() {
                       </div>
 
                       {/* 2FA Authentication Lock Status & Formal Change Request */}
-                      <div className="pt-2.5 border-t border-[#E2E8F0] space-y-2">
+                      <div className="pt-2.5 border-t border-slate-200/70 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0F172A]">
-                            <KeyRound className="h-3.5 w-3.5 text-[#0F766E]" />
+                          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#111827]">
+                            <KeyRound className="h-3.5 w-3.5 text-[#C8102E]" />
                             <span>2FA Authentication Lock</span>
                           </div>
-                          <span className="font-mono text-[10px] font-semibold text-[#0F766E]">
+                          <span className="font-mono text-[10px] font-semibold text-slate-700">
                             {staffUser.two_fa_enabled
                               ? `Enabled · ${staffUser.two_fa_method || 'EMAIL_OTP'}`
                               : 'Disabled'}
                           </span>
                         </div>
 
-                        <div className="text-[11px] text-[#475569] leading-snug">
+                        <div className="text-[11px] text-slate-500 leading-snug">
                           {staffUser.two_fa_change_status === 'pending_admin_approval' ? (
-                            <span className="font-semibold text-[#B45309]">
+                            <span className="font-semibold text-amber-700">
                               Pending System Administrator approval. Current 2FA lock remains enforced.
                             </span>
                           ) : (
@@ -905,17 +922,17 @@ export default function App() {
                         </div>
 
                         {staffUser.two_fa_approved_by && (
-                          <div className="text-[10px] text-[#64748B]">
-                            Last 2FA approval: <span className="font-medium text-[#334155]">{staffUser.two_fa_approved_by}</span>
+                          <div className="text-[10px] text-slate-400">
+                            Last 2FA approval: <span className="font-medium text-slate-700">{staffUser.two_fa_approved_by}</span>
                           </div>
                         )}
 
                         {twoFaReqFeedback && (
                           <div
-                            className={`rounded border px-2.5 py-1.5 text-[11px] ${
+                            className={`rounded-lg border px-2.5 py-1.5 text-[11px] ${
                               twoFaReqFeedback.ok
-                                ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]'
-                                : 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                : 'border-rose-200 bg-rose-50 text-rose-800'
                             }`}
                           >
                             {twoFaReqFeedback.text}
@@ -929,7 +946,7 @@ export default function App() {
                               setTwoFaReqFeedback(null);
                               setShowTwoFaRequestForm(true);
                             }}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C8102E] hover:text-[#A00D24] hover:underline cursor-pointer"
                           >
                             <Lock className="h-3 w-3" />
                             <span>
@@ -943,7 +960,7 @@ export default function App() {
                             <select
                               value={twoFaReqAction}
                               onChange={(e) => setTwoFaReqAction(e.target.value as TwoFaRequestedAction)}
-                              className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-[11px] text-[#0F172A]"
+                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] text-[#111827] focus:border-[#C8102E] focus:outline-none"
                             >
                               <option value="RESET_2FA">Reset 2FA Enrollment (Email OTP)</option>
                               <option value="SWITCH_TO_AUTHENTICATOR_APP">Switch to Authenticator App</option>
@@ -958,20 +975,20 @@ export default function App() {
                               value={twoFaReqReason}
                               onChange={(e) => setTwoFaReqReason(e.target.value)}
                               placeholder="Reason for 2FA change (reviewed by System Administrator)..."
-                              className="w-full rounded border border-[#CBD5E1] bg-white px-2 py-1.5 text-[11px] text-[#0F172A]"
+                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] text-[#111827] focus:border-[#C8102E] focus:outline-none"
                             />
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
                                 onClick={() => setShowTwoFaRequestForm(false)}
-                                className="rounded border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] text-[#475569] cursor-pointer"
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 hover:bg-slate-50 cursor-pointer"
                               >
                                 Cancel
                               </button>
                               <button
                                 type="submit"
                                 disabled={submittingTwoFaReq}
-                                className="inline-flex items-center gap-1 rounded bg-[#0F766E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#115E59] disabled:opacity-50 cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#C8102E] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#A00D24] disabled:opacity-50 cursor-pointer"
                               >
                                 {submittingTwoFaReq && <Loader2 className="h-3 w-3 animate-spin" />}
                                 <span>Submit to Admin</span>
@@ -981,13 +998,13 @@ export default function App() {
                         )}
                       </div>
 
-                      <div className="pt-2 border-t border-[#F1F5F9] flex items-center gap-1.5 text-[11px] text-[#64748B]">
-                        <Clock className="h-3.5 w-3.5 text-[#0F766E] shrink-0" />
-                        <span>PDPA session lock: auto-logout after 10 minutes of inactivity.</span>
+                      <div className="pt-2 border-t border-slate-100 flex items-center gap-1.5 text-[11px] text-slate-500">
+                        <Clock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                        <span>Session lock: auto-logout after 10 minutes of inactivity.</span>
                       </div>
                     </div>
 
-                    <div className="px-4 py-2.5 border-t border-[#E2E8F0] bg-[#FAFBFC] flex items-center justify-between gap-2">
+                    <div className="px-4 py-3 border-t border-slate-200/80 bg-slate-50/70 flex items-center justify-between gap-2">
                       {isAdmin ? (
                         <button
                           type="button"
@@ -995,19 +1012,19 @@ export default function App() {
                             setProfileMenuOpen(false);
                             setActiveTab('team');
                           }}
-                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#C8102E] hover:text-[#A00D24] hover:underline cursor-pointer"
                         >
                           <Users className="h-3.5 w-3.5" />
                           <span>Manage Team &amp; Approvals</span>
                         </button>
                       ) : (
-                        <span className="text-[11px] text-[#64748B]">View &amp; Review Only</span>
+                        <span className="text-[11px] text-slate-500">View &amp; Review Only</span>
                       )}
 
                       <button
                         type="button"
                         onClick={handleLogout}
-                        className="inline-flex items-center gap-1.5 rounded border border-[#FECACA] bg-white px-2.5 py-1 text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2] cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-[#C8102E] hover:bg-rose-50 cursor-pointer"
                       >
                         <LogOut className="h-3.5 w-3.5" />
                         <span>Sign Out</span>
@@ -1021,16 +1038,16 @@ export default function App() {
                 type="button"
                 onClick={() => void refreshWorkspace({ showSpinner: true })}
                 disabled={loadingWorkspace}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-[#111827] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <RefreshCw className={`h-3.5 w-3.5 ${loadingWorkspace ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`h-3.5 w-3.5 text-slate-500 ${loadingWorkspace ? 'animate-spin' : ''}`} />
                 Refresh
               </button>
             </div>
           </header>
 
           {/* View Body */}
-          <main className="flex-1 p-6 max-w-[1440px] w-full mx-auto">
+          <main className="flex-1 p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
             {activeTab === 'dashboard' && (
               <DashboardView
                 candidates={candidates}
@@ -1131,7 +1148,7 @@ export default function App() {
               setShowIntakeModal(false);
               await refreshWorkspace();
               setSelectedCandidateId(cand.id);
-              notify(`Registered ${cand.full_name} (${cand.candidate_code}) in SQLite.`);
+              notify(`Registered ${cand.full_name} (${cand.candidate_code}).`);
             }}
           />
         )}
@@ -1166,35 +1183,35 @@ export default function App() {
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="idle-warning-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/60 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
           >
-            <div className="w-full max-w-md rounded-lg border border-[#FDE68A] bg-white shadow-xl overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#FEF3C7] bg-[#FFFBEB] flex items-center justify-between gap-3">
+            <div className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white shadow-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-amber-100 bg-amber-50/80 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <AlertTriangle className="h-5 w-5 text-[#D97706] shrink-0" />
-                  <h2 id="idle-warning-title" className="text-sm font-bold text-[#92400E]">
+                  <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0" />
+                  <h2 id="idle-warning-title" className="text-sm font-semibold text-amber-900">
                     Inactivity Timeout Warning
                   </h2>
                 </div>
-                <span className="font-mono text-sm font-bold text-[#B91C1C] tabular-nums">
+                <span className="font-mono text-sm font-bold text-[#C8102E] tabular-nums">
                   {idleWarningSecondsLeft}s
                 </span>
               </div>
 
               <div className="p-5 space-y-4">
-                <p className="text-xs leading-relaxed text-[#334155]">
+                <p className="text-xs leading-relaxed text-slate-600">
                   You have been idle for 9 minutes. You will be automatically logged out in{' '}
-                  <strong className="font-mono text-[#B91C1C] tabular-nums">
+                  <strong className="font-mono text-[#C8102E] tabular-nums">
                     {idleWarningSecondsLeft} second{idleWarningSecondsLeft === 1 ? '' : 's'}
                   </strong>{' '}
-                  for PDPA data security unless you click <strong>Stay Signed In</strong>.
+                  for data security unless you click <strong>Stay Signed In</strong>.
                 </p>
 
                 <div className="flex items-center justify-end gap-2.5 pt-2">
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-3.5 py-2 text-xs font-semibold text-[#475569] hover:bg-[#F8FAFC] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
                   >
                     <LogOut className="h-3.5 w-3.5" />
                     <span>Sign Out Now</span>
@@ -1203,7 +1220,7 @@ export default function App() {
                     type="button"
                     disabled={keepingAlive}
                     onClick={() => void handleStaySignedIn()}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A00D24] disabled:opacity-60 cursor-pointer"
                   >
                     {keepingAlive ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1220,8 +1237,8 @@ export default function App() {
 
         {/* Toast Notification */}
         {toast && (
-          <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-md border border-[#0F766E]/30 bg-[#0F172A] px-4 py-2.5 text-xs font-medium text-white shadow-lg">
-            <CheckCircle2 className="h-4 w-4 text-[#2DD4BF] shrink-0" />
+          <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border border-slate-200/80 bg-[#111827] px-4 py-2.5 text-xs font-medium text-white shadow-lg">
+            <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
             <span>{toast}</span>
           </div>
         )}

@@ -218,30 +218,39 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
     }
   };
 
+  const inputClass =
+    'w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#C8102E] focus:outline-none focus:ring-2 focus:ring-[#C8102E]/15 transition-colors';
+
   return (
     <div className="space-y-6">
       {/* Header summary strip */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-[#0F172A]">Interview Calendar &amp; Atomic Slot Booking</h1>
-          <p className="text-xs text-[#64748B] mt-0.5">
-            SQLite transactions enforce capacity limits (`booked_count &lt; capacity`) so candidates never double-book a time slot.
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-[#111827]">
+            Interview Schedule
+          </h2>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Publish time slots, manage panelist capacity, and assign qualified candidates.
           </p>
         </div>
-        <div className="flex items-center gap-6 text-xs">
+        <div className="flex items-center gap-6 bg-white border border-slate-200/70 rounded-2xl shadow-sm px-5 py-3 text-xs">
           <div>
-            <div className="text-[#64748B]">Active Slots</div>
-            <div className="font-mono text-lg font-bold text-[#0F172A] tabular-nums">{stats.activeCount}</div>
+            <div className="text-slate-500">Active Slots</div>
+            <div className="font-display text-lg font-semibold text-[#111827] tabular-nums mt-0.5">
+              {stats.activeCount}
+            </div>
           </div>
+          <div className="h-8 w-px bg-slate-100" aria-hidden="true" />
           <div>
-            <div className="text-[#64748B]">Booked Seats</div>
-            <div className="font-mono text-lg font-bold text-[#0F766E] tabular-nums">
+            <div className="text-slate-500">Booked Seats</div>
+            <div className="font-display text-lg font-semibold text-[#C8102E] tabular-nums mt-0.5">
               {stats.totalBooked} / {stats.totalCapacity}
             </div>
           </div>
+          <div className="h-8 w-px bg-slate-100" aria-hidden="true" />
           <div>
-            <div className="text-[#64748B]">Awaiting Booking</div>
-            <div className="font-mono text-lg font-bold text-[#B45309] tabular-nums">
+            <div className="text-slate-500">Awaiting Booking</div>
+            <div className="font-display text-lg font-semibold text-amber-700 tabular-nums mt-0.5">
               {qualifiedUnbooked.length}
             </div>
           </div>
@@ -249,7 +258,7 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-md border border-[#FECACA] bg-[#FEF2F2] px-4 py-2.5 text-xs text-[#B91C1C]">
+        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -259,134 +268,136 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
       {isAdmin ? (
         <form
           onSubmit={handleCreateSlot}
-          className="rounded-lg border border-[#E2E8F0] bg-white p-5 space-y-4"
+          className="rounded-2xl border border-slate-200/70 bg-white shadow-sm p-6 space-y-5"
         >
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-[#0F172A]">Publish New Interview Slot</h2>
-          <span className="text-[11px] font-mono text-[#64748B]">MYT (UTC+8)</span>
-        </div>
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <h3 className="font-display text-base font-semibold text-[#111827]">
+              Publish New Interview Slot
+            </h3>
+            <span className="text-xs font-mono text-slate-400">MYT (UTC+8)</span>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">Interview Date</label>
-            <input
-              type="date"
-              required
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-xs text-[#0F172A]"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Interview Date</label>
+              <input
+                type="date"
+                required
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Start Time</label>
+              <input
+                type="time"
+                required
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">End Time</label>
+              <input
+                type="time"
+                required
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                Capacity Limit (Candidates)
+              </label>
+              <input
+                type="number"
+                required
+                min={1}
+                max={20}
+                value={capacity}
+                onChange={(e) => setCapacity(Math.max(1, Number(e.target.value)))}
+                className={`${inputClass} font-mono`}
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">Start Time</label>
-            <input
-              type="time"
-              required
-              value={startTime}
-              onChange={(e) => setStartTime(e.target.value)}
-              className="w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-xs text-[#0F172A]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">End Time</label>
-            <input
-              type="time"
-              required
-              value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
-              className="w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-xs text-[#0F172A]"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">
-              Capacity Limit (Candidates)
-            </label>
-            <input
-              type="number"
-              required
-              min={1}
-              max={20}
-              value={capacity}
-              onChange={(e) => setCapacity(Math.max(1, Number(e.target.value)))}
-              className="w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-xs font-mono text-[#0F172A]"
-            />
-          </div>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">Panelist / Interviewer</label>
-            <input
-              type="text"
-              required
-              value={interviewerName}
-              onChange={(e) => setInterviewerName(e.target.value)}
-              placeholder="Enter interviewer full name"
-              className="w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-xs text-[#0F172A]"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Panelist / Interviewer</label>
+              <input
+                type="text"
+                required
+                value={interviewerName}
+                onChange={(e) => setInterviewerName(e.target.value)}
+                placeholder="Enter interviewer full name"
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Department</label>
+              <select
+                value={department}
+                onChange={(e) => setDepartment(e.target.value)}
+                className={inputClass}
+              >
+                {DEPARTMENTS.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Interview Mode</label>
+              <select
+                value={mode}
+                onChange={(e) => setMode(e.target.value as InterviewMode)}
+                className={inputClass}
+              >
+                {INTERVIEW_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-600 mb-1.5">Meeting Link / Room</label>
+              <input
+                type="text"
+                required
+                value={locationOrLink}
+                onChange={(e) => setLocationOrLink(e.target.value)}
+                placeholder="Meet URL or KL HQ Room"
+                className={inputClass}
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">Department</label>
-            <select
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
-              className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A]"
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="submit"
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A00D24] disabled:opacity-50 transition-colors cursor-pointer"
             >
-              {DEPARTMENTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
+              <Plus className="h-4 w-4" />
+              Create Interview Slot
+            </button>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">Interview Mode</label>
-            <select
-              value={mode}
-              onChange={(e) => setMode(e.target.value as InterviewMode)}
-              className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A]"
-            >
-              {INTERVIEW_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#334155] mb-1">Meeting Link / Room</label>
-            <input
-              type="text"
-              required
-              value={locationOrLink}
-              onChange={(e) => setLocationOrLink(e.target.value)}
-              placeholder="Meet URL or KL HQ Room"
-              className="w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-xs text-[#0F172A]"
-            />
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" />
-            Create Interview Slot
-          </button>
-        </div>
         </form>
       ) : (
-        <div className="rounded-lg border border-[#E2E8F0] bg-white px-4 py-3 text-xs text-[#475569]">
-          <strong>Manager (View Only):</strong> You can inspect published interview slots, capacity counts, and booked candidates below. Slot creation, rescheduling, and cancellations require Administrator access.
+        <div className="rounded-2xl border border-slate-200/70 bg-white shadow-sm px-5 py-4 text-xs text-slate-600">
+          <strong className="text-[#111827]">Manager (View Only):</strong> You can inspect published interview slots, capacity counts, and booked candidates below. Slot creation, rescheduling, and cancellations require Administrator access.
         </div>
       )}
 
       {/* Slots List */}
-      <div className="space-y-3">
+      <div className="space-y-4">
         {slots.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[#CBD5E1] bg-white p-10 text-center text-xs text-[#64748B]">
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-xs text-slate-500">
             No interview slots configured yet. Publish a slot above so qualified candidates can book via their self-service portal.
           </div>
         ) : (
@@ -398,49 +409,49 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
             return (
               <div
                 key={slot.id}
-                className={`rounded-lg border bg-white p-4 space-y-3 ${
-                  slot.status === 'CANCELLED' ? 'border-[#E2E8F0] opacity-70' : 'border-[#E2E8F0]'
+                className={`rounded-2xl border border-slate-200/70 bg-white shadow-sm p-5 space-y-4 ${
+                  slot.status === 'CANCELLED' ? 'opacity-65' : ''
                 }`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-2.5 text-sm font-bold text-[#0F172A]">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2.5 text-sm font-semibold text-[#111827]">
                       <span className="inline-flex items-center gap-1.5 font-mono">
-                        <Calendar className="h-4 w-4 text-[#0F766E]" />
+                        <Calendar className="h-4 w-4 text-[#C8102E]" />
                         {slot.date}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[#334155]">
-                        <Clock className="h-3.5 w-3.5 text-[#64748B]" />
+                      <span className="inline-flex items-center gap-1 font-mono text-slate-600">
+                        <Clock className="h-3.5 w-3.5 text-slate-400" />
                         {slot.start_time} – {slot.end_time}
                       </span>
                       <span
-                        className={`text-xs font-semibold ${
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                           slot.status === 'CANCELLED'
-                            ? 'text-[#DC2626]'
+                            ? 'bg-rose-50 text-rose-700'
                             : isFull
-                            ? 'text-[#B45309]'
-                            : 'text-[#15803D]'
+                              ? 'bg-amber-50 text-amber-700'
+                              : 'bg-emerald-50 text-emerald-700'
                         }`}
                       >
                         {slot.status === 'CANCELLED'
-                          ? 'CANCELLED'
+                          ? 'Cancelled'
                           : isFull
-                          ? 'FULL CAPACITY'
-                          : `${remaining} OF ${slot.capacity} OPEN`}
+                            ? 'Full Capacity'
+                            : `${remaining} of ${slot.capacity} Open`}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-[#475569]">
-                      <span className="inline-flex items-center gap-1">
-                        <Users className="h-3.5 w-3.5 text-[#64748B]" />
-                        Panelist: <strong className="text-[#0F172A]">{slot.interviewer_name}</strong>
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5 text-slate-400" />
+                        Panelist: <strong className="font-medium text-[#111827]">{slot.interviewer_name}</strong>
                       </span>
                       <span>{slot.department}</span>
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1.5">
                         {slot.mode.startsWith('On-site') ? (
-                          <MapPin className="h-3.5 w-3.5 text-[#64748B]" />
+                          <MapPin className="h-3.5 w-3.5 text-slate-400" />
                         ) : (
-                          <Video className="h-3.5 w-3.5 text-[#64748B]" />
+                          <Video className="h-3.5 w-3.5 text-slate-400" />
                         )}
                         {slot.mode} · <span className="font-mono text-[11px]">{slot.location_or_link}</span>
                       </span>
@@ -448,22 +459,22 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
                   </div>
 
                   {isAdmin && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => openEditModal(slot)}
-                        className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] px-2.5 py-1 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                       >
-                        <Edit3 className="h-3 w-3" />
+                        <Edit3 className="h-3 w-3 text-slate-400" />
                         Reschedule / Edit
                       </button>
                       <button
                         type="button"
                         disabled={busy}
                         onClick={() => handleToggleCancelSlot(slot)}
-                        className="inline-flex items-center gap-1 rounded border border-[#CBD5E1] px-2.5 py-1 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC]"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                       >
-                        <XCircle className="h-3 w-3" />
+                        <XCircle className="h-3 w-3 text-slate-400" />
                         {slot.status === 'ACTIVE' ? 'Cancel Slot' : 'Re-activate'}
                       </button>
                       {slot.booked_count === 0 && (
@@ -471,7 +482,7 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
                           type="button"
                           disabled={busy}
                           onClick={() => handleDeleteSlot(slot.id)}
-                          className="rounded border border-[#FECACA] p-1 text-[#DC2626] hover:bg-[#FEF2F2]"
+                          className="rounded-lg border border-rose-200 p-1.5 text-[#C8102E] hover:bg-rose-50 transition-colors cursor-pointer"
                           title="Delete empty slot"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -483,34 +494,34 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
 
                 {/* Booked candidates table */}
                 {slot.bookings.length > 0 && (
-                  <div className="border-t border-[#F1F5F9] pt-2.5 space-y-1.5">
+                  <div className="border-t border-slate-100 pt-3 space-y-2">
                     {slot.bookings.map((b) => {
                       const cand = candidates.find((c) => c.id === b.candidate_id);
                       return (
                         <div
                           key={b.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded bg-[#F8FAFC] px-3 py-2 text-xs"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50/80 px-3.5 py-2.5 text-xs"
                         >
                           <div className="flex items-center gap-2.5">
                             <button
                               type="button"
                               onClick={() => cand && onSelectCandidate(cand)}
-                              className="font-semibold text-[#0F766E] hover:underline"
+                              className="font-semibold text-[#C8102E] hover:underline cursor-pointer"
                             >
                               {b.candidate_name || `Candidate #${b.candidate_id}`}
                             </button>
-                            <span className="text-[#64748B]">{b.candidate_position}</span>
-                            <span className="font-mono text-[11px] font-semibold text-[#334155]">
-                              [{b.status}]
+                            <span className="text-slate-500">{b.candidate_position}</span>
+                            <span className="rounded-full bg-white border border-slate-200/80 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                              {b.status}
                             </span>
                           </div>
                           {isAdmin && b.status === 'CONFIRMED' && (
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-3">
                               <button
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleBookingTransition(b.id, 'COMPLETED')}
-                                className="inline-flex items-center gap-1 font-semibold text-[#15803D] hover:underline"
+                                className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline cursor-pointer"
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 Mark Conducted
@@ -519,7 +530,7 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleBookingTransition(b.id, 'RESCHEDULED')}
-                                className="font-medium text-[#B45309] hover:underline"
+                                className="font-medium text-amber-700 hover:underline cursor-pointer"
                               >
                                 Reschedule
                               </button>
@@ -527,7 +538,7 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleBookingTransition(b.id, 'CANCELLED')}
-                                className="font-medium text-[#DC2626] hover:underline"
+                                className="font-medium text-[#C8102E] hover:underline cursor-pointer"
                               >
                                 Cancel
                               </button>
@@ -541,7 +552,7 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
 
                 {/* Quick Assign Qualified Candidate (Administrator Only) */}
                 {isAdmin && slot.status === 'ACTIVE' && !isFull && qualifiedUnbooked.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-2 border-t border-[#F1F5F9] pt-2.5">
+                  <div className="flex flex-wrap items-center gap-2.5 border-t border-slate-100 pt-3">
                     <select
                       value={assignMap[slot.id] ?? ''}
                       onChange={(e) =>
@@ -550,7 +561,7 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
                           [slot.id]: e.target.value ? Number(e.target.value) : '',
                         }))
                       }
-                      className="flex-1 min-w-[220px] rounded border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs text-[#0F172A]"
+                      className="flex-1 min-w-[220px] rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-[#111827] focus:border-[#C8102E] focus:outline-none"
                     >
                       <option value="">Assign a qualified candidate to this slot...</option>
                       {qualifiedUnbooked.map((c) => (
@@ -563,10 +574,10 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
                       type="button"
                       disabled={busy || !assignMap[slot.id]}
                       onClick={() => handleAssignCandidate(slot.id)}
-                      className="inline-flex items-center gap-1 rounded bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#C8102E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#A00D24] disabled:opacity-50 transition-colors cursor-pointer"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
-                      Book Atomically ({activeBookings.length}/{slot.capacity})
+                      Book Slot ({activeBookings.length}/{slot.capacity})
                     </button>
                   </div>
                 )}
@@ -578,96 +589,98 @@ export const InterviewSchedulerView: React.FC<InterviewSchedulerViewProps> = ({
 
       {/* Edit Slot Modal */}
       {editingSlot && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
           <form
             onSubmit={handleSaveEdit}
-            className="w-full max-w-md rounded-lg border border-[#E2E8F0] bg-white p-5 shadow-xl space-y-4"
+            className="w-full max-w-md rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xl space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
-              <h3 className="text-sm font-bold text-[#0F172A]">Reschedule / Edit Interview Slot</h3>
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+              <h3 className="font-display text-sm font-semibold text-[#111827]">
+                Reschedule / Edit Interview Slot
+              </h3>
               <button
                 type="button"
                 onClick={() => setEditingSlot(null)}
-                className="text-[#64748B] hover:text-[#0F172A]"
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3.5">
               <div className="col-span-2">
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Date</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Date</label>
                 <input
                   type="date"
                   required
                   value={editDate}
                   onChange={(e) => setEditDate(e.target.value)}
-                  className="w-full rounded border border-[#CBD5E1] px-3 py-1.5 text-xs"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Start Time</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Start Time</label>
                 <input
                   type="time"
                   required
                   value={editStart}
                   onChange={(e) => setEditStart(e.target.value)}
-                  className="w-full rounded border border-[#CBD5E1] px-3 py-1.5 text-xs"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">End Time</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">End Time</label>
                 <input
                   type="time"
                   required
                   value={editEnd}
                   onChange={(e) => setEditEnd(e.target.value)}
-                  className="w-full rounded border border-[#CBD5E1] px-3 py-1.5 text-xs"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Capacity</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Capacity</label>
                 <input
                   type="number"
                   required
                   min={Math.max(1, editingSlot.booked_count)}
                   value={editCapacity}
                   onChange={(e) => setEditCapacity(Number(e.target.value))}
-                  className="w-full rounded border border-[#CBD5E1] px-3 py-1.5 text-xs font-mono"
+                  className={`${inputClass} font-mono`}
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Panelist</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Panelist</label>
                 <input
                   type="text"
                   required
                   value={editInterviewer}
                   onChange={(e) => setEditInterviewer(e.target.value)}
-                  className="w-full rounded border border-[#CBD5E1] px-3 py-1.5 text-xs"
+                  className={inputClass}
                 />
               </div>
               <div className="col-span-2">
-                <label className="block text-xs font-semibold text-[#334155] mb-1">Location / Meeting Link</label>
+                <label className="block text-xs font-medium text-slate-600 mb-1">Location / Meeting Link</label>
                 <input
                   type="text"
                   required
                   value={editLocation}
                   onChange={(e) => setEditLocation(e.target.value)}
-                  className="w-full rounded border border-[#CBD5E1] px-3 py-1.5 text-xs"
+                  className={inputClass}
                 />
               </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setEditingSlot(null)}
-                className="rounded border border-[#CBD5E1] px-3 py-1.5 text-xs font-medium text-[#475569]"
+                className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded bg-[#0F766E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50"
+                className="rounded-xl bg-[#C8102E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A00D24] disabled:opacity-50 cursor-pointer"
               >
                 Save Changes
               </button>
