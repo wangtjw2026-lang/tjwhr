@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -191,6 +191,7 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   const [interviewFeedback, setInterviewFeedback] = useState(candidate.interview_feedback || '');
   const [interviewRating, setInterviewRating] = useState<number>(candidate.interview_rating || 4);
   const [finalNotes, setFinalNotes] = useState(candidate.final_decision_notes || '');
+  const [postInterviewSavedMsg, setPostInterviewSavedMsg] = useState('');
 
   // Stage 13-15 Offer
   const [offerSalary, setOfferSalary] = useState<number>(candidate.offer?.salary_myr ?? 7500);
@@ -221,8 +222,13 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   );
   const [whatsAppPopoverOpen, setWhatsAppPopoverOpen] = useState(false);
 
-  // Only reset editable form fields when switching to a different candidate (never on parent re-renders)
+  const prevCandidateIdRef = useRef<number>(candidate.id);
+
+  // Only reset editable form fields when switching to a different candidate ID (never on parent re-renders or refreshes)
   useEffect(() => {
+    if (prevCandidateIdRef.current === candidate.id) return;
+    prevCandidateIdRef.current = candidate.id;
+
     setScreeningRemarks(candidate.screening_remarks || '');
     setDiscProfile(candidate.disc_profile || '');
     setChecklistSavedMsg('');
@@ -231,6 +237,7 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
     setInterviewFeedback(candidate.interview_feedback || '');
     setInterviewRating(candidate.interview_rating || 4);
     setFinalNotes(candidate.final_decision_notes || '');
+    setPostInterviewSavedMsg('');
     const defaultTpl = getDefaultWhatsAppTemplateKey(candidate.stage);
     setWhatsAppTemplate(defaultTpl);
     setWhatsAppMessage(buildWhatsAppMessage(candidate, defaultTpl));
@@ -550,20 +557,34 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
     if (!isAdmin) return;
     setBusy(true);
     setError('');
+    setPostInterviewSavedMsg('');
     try {
       const updated = await submitPostInterviewDecision(
         candidate.id,
-        interviewFeedback,
+        interviewFeedback.trim(),
         interviewRating,
         decision,
-        finalNotes
+        finalNotes.trim()
       );
+      setInterviewRating(updated.interview_rating || interviewRating);
+      setInterviewFeedback(updated.interview_feedback ?? interviewFeedback.trim());
+      setFinalNotes(updated.final_decision_notes ?? finalNotes.trim());
       await onUpdated(updated);
       if (decision === 'reject') {
+        setPostInterviewSavedMsg(
+          `Saved panel evaluation (${updated.interview_rating || interviewRating}/5) and recorded post-interview rejection.`
+        );
         reportLatestEmailOutcome(updated, `Recorded post-interview rejection for ${candidate.full_name}`);
-      } else {
+      } else if (decision === 'offer') {
+        setPostInterviewSavedMsg(
+          `Saved panel evaluation (${updated.interview_rating || interviewRating}/5) and approved for employment offer.`
+        );
         onNotify(`Approved ${candidate.full_name} for employment offer.`);
         setActiveTab('offer');
+      } else {
+        const msg = `Saved panel evaluation (${updated.interview_rating || interviewRating}/5) and hiring panel notes for ${candidate.full_name}.`;
+        setPostInterviewSavedMsg(msg);
+        onNotify(msg);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit interview evaluation.');
@@ -1982,11 +2003,14 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                           <button
                             key={n}
                             type="button"
-                            onClick={() => setInterviewRating(n)}
-                            className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-semibold ${
+                            onClick={() => {
+                              setInterviewRating(n);
+                              if (postInterviewSavedMsg) setPostInterviewSavedMsg('');
+                            }}
+                            className={`inline-flex items-center gap-1 rounded border px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
                               interviewRating === n
                                 ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                                : 'border-[#CBD5E1] bg-white text-[#475569]'
+                                : 'border-[#CBD5E1] bg-white text-[#475569] hover:bg-[#F8FAFC]'
                             }`}
                           >
                             <Star className="h-3 w-3" />
@@ -1997,28 +2021,45 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#334155] mb-1">
+                      <label
+                        htmlFor="interview-panel-feedback"
+                        className="block text-xs font-semibold text-[#334155] mb-1"
+                      >
                         Interview Panel Feedback
                       </label>
                       <textarea
+                        id="interview-panel-feedback"
+                        name="interview_feedback"
                         value={interviewFeedback}
-                        onChange={(e) => setInterviewFeedback(e.target.value)}
+                        onChange={(e) => {
+                          setInterviewFeedback(e.target.value);
+                          if (postInterviewSavedMsg) setPostInterviewSavedMsg('');
+                        }}
                         rows={3}
                         placeholder="Document technical competency, leadership, communication, and cultural alignment..."
-                        className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
+                        className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#334155] mb-1">
+                      <label
+                        htmlFor="final-hiring-panel-notes"
+                        className="block text-xs font-semibold text-[#334155] mb-1"
+                      >
                         Final Hiring Panel Notes
                       </label>
                       <input
+                        id="final-hiring-panel-notes"
+                        name="final_decision_notes"
                         type="text"
+                        autoComplete="off"
                         value={finalNotes}
-                        onChange={(e) => setFinalNotes(e.target.value)}
+                        onChange={(e) => {
+                          setFinalNotes(e.target.value);
+                          if (postInterviewSavedMsg) setPostInterviewSavedMsg('');
+                        }}
                         placeholder="Recommended band, notice period, or rejection summary..."
-                        className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
+                        className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 focus:outline-none"
                       />
                     </div>
 
@@ -2026,8 +2067,17 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                       <button
                         type="button"
                         disabled={busy}
+                        onClick={() => handlePostInterview(candidate.post_interview_decision || 'pending')}
+                        className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-50 cursor-pointer"
+                      >
+                        <ClipboardCheck className="h-3.5 w-3.5" />
+                        {busy ? 'Saving...' : 'Save Evaluation'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
                         onClick={() => handlePostInterview('offer')}
-                        className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50 cursor-pointer"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         Approve for Employment Offer
@@ -2036,12 +2086,19 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                         type="button"
                         disabled={busy}
                         onClick={() => handlePostInterview('reject')}
-                        className="inline-flex items-center gap-1.5 rounded-md border border-[#FECACA] bg-white px-3.5 py-2 text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 rounded-md border border-[#FECACA] bg-white px-3.5 py-2 text-xs font-semibold text-[#DC2626] hover:bg-[#FEF2F2] disabled:opacity-50 cursor-pointer"
                       >
                         <XCircle className="h-3.5 w-3.5" />
                         Reject Post-Interview
                       </button>
                     </div>
+
+                    {postInterviewSavedMsg && (
+                      <div className="flex items-center gap-1.5 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-xs font-medium text-[#15803D]">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{postInterviewSavedMsg}</span>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <div className="space-y-2 text-xs text-[#334155] bg-white border border-[#E2E8F0] rounded-md p-3.5">

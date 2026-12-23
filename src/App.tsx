@@ -148,6 +148,8 @@ export default function App() {
   const idleLogoutInFlightRef = useRef<boolean>(false);
   const activeTabRef = useRef<NavTab>('dashboard');
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const refreshSeqRef = useRef<number>(0);
+  const loadedForUserRef = useRef<number | null>(null);
 
   const isAdmin = staffUser?.role === 'administrator';
   const pendingApprovalCount = useMemo(
@@ -168,6 +170,9 @@ export default function App() {
   }, []);
 
   const clearWorkspaceState = useCallback(() => {
+    refreshSeqRef.current += 1;
+    loadedForUserRef.current = null;
+    setLoadingWorkspace(false);
     setStaffUser(null);
     setCandidates([]);
     setSlots([]);
@@ -246,9 +251,12 @@ export default function App() {
     };
   }, [profileMenuOpen]);
 
+  const staffUserId = staffUser?.id ?? null;
+  const staffUserRole = staffUser?.role ?? null;
+
   // Frontend 10-minute inactivity tracker (9-min warning + 10-min auto-logout + active keep-alive sync)
   useEffect(() => {
-    if (!staffUser || publicPortalToken) {
+    if (!staffUserId || publicPortalToken) {
       idleWarningOpenRef.current = false;
       idleLogoutInFlightRef.current = false;
       setIdleWarningSecondsLeft(null);
@@ -323,7 +331,7 @@ export default function App() {
         window.removeEventListener(evt, recordLocalActivity);
       }
     };
-  }, [staffUser, publicPortalToken, performLogout]);
+  }, [staffUserId, publicPortalToken, performLogout]);
 
   const handleStaySignedIn = async () => {
     setKeepingAlive(true);
@@ -342,64 +350,73 @@ export default function App() {
     }
   };
 
-  const staffUserId = staffUser?.id ?? null;
-  const staffUserRole = staffUser?.role ?? null;
-
-  const refreshWorkspace = useCallback(async () => {
-    if (!staffUserId || !staffUserRole) return;
-    setLoadingWorkspace(true);
-    try {
-      const [cands, fetchedSlots, emails, audits, users] = await Promise.all([
-        fetchCandidates(),
-        fetchInterviewSlots(),
-        fetchEmailLogs(),
-        fetchAuditLogs(),
-        staffUserRole === 'administrator' ? fetchStaffUsers() : Promise.resolve([]),
-      ]);
-      setCandidates(cands);
-      setSlots(fetchedSlots);
-      setEmailLogs(emails);
-      setAuditLogs(audits);
-      setStaffUsers(users);
-      if (users.length > 0) {
-        const refreshedSelf = users.find((u) => u.id === staffUserId);
-        if (refreshedSelf) {
-          setStaffUser((prev) => {
-            if (!prev) return prev;
-            if (
-              prev.two_fa_enabled === refreshedSelf.two_fa_enabled &&
-              prev.two_fa_method === refreshedSelf.two_fa_method &&
-              prev.two_fa_change_status === refreshedSelf.two_fa_change_status &&
-              prev.two_fa_requested_state === refreshedSelf.two_fa_requested_state &&
-              prev.two_fa_approved_by === refreshedSelf.two_fa_approved_by
-            ) {
-              return prev;
-            }
-            return {
-              ...prev,
-              two_fa_enabled: refreshedSelf.two_fa_enabled,
-              two_fa_method: refreshedSelf.two_fa_method,
-              two_fa_change_status: refreshedSelf.two_fa_change_status,
-              two_fa_requested_state: refreshedSelf.two_fa_requested_state,
-              two_fa_approved_by: refreshedSelf.two_fa_approved_by,
-            };
-          });
+  const refreshWorkspace = useCallback(
+    async (options?: { showSpinner?: boolean }) => {
+      if (!staffUserId || !staffUserRole) return;
+      const showSpinner = Boolean(options?.showSpinner);
+      const seq = ++refreshSeqRef.current;
+      if (showSpinner) {
+        setLoadingWorkspace(true);
+      }
+      try {
+        const [cands, fetchedSlots, emails, audits, users] = await Promise.all([
+          fetchCandidates(),
+          fetchInterviewSlots(),
+          fetchEmailLogs(),
+          fetchAuditLogs(),
+          staffUserRole === 'administrator' ? fetchStaffUsers() : Promise.resolve([]),
+        ]);
+        // Ignore stale response if a newer refresh was triggered or user signed out
+        if (seq !== refreshSeqRef.current) return;
+        setCandidates(cands);
+        setSlots(fetchedSlots);
+        setEmailLogs(emails);
+        setAuditLogs(audits);
+        setStaffUsers(users);
+        if (users.length > 0) {
+          const refreshedSelf = users.find((u) => u.id === staffUserId);
+          if (refreshedSelf) {
+            setStaffUser((prev) => {
+              if (!prev) return prev;
+              if (
+                prev.two_fa_enabled === refreshedSelf.two_fa_enabled &&
+                prev.two_fa_method === refreshedSelf.two_fa_method &&
+                prev.two_fa_change_status === refreshedSelf.two_fa_change_status &&
+                prev.two_fa_requested_state === refreshedSelf.two_fa_requested_state &&
+                prev.two_fa_approved_by === refreshedSelf.two_fa_approved_by
+              ) {
+                return prev;
+              }
+              return {
+                ...prev,
+                two_fa_enabled: refreshedSelf.two_fa_enabled,
+                two_fa_method: refreshedSelf.two_fa_method,
+                two_fa_change_status: refreshedSelf.two_fa_change_status,
+                two_fa_requested_state: refreshedSelf.two_fa_requested_state,
+                two_fa_approved_by: refreshedSelf.two_fa_approved_by,
+              };
+            });
+          }
+        }
+      } catch (err) {
+        if (seq !== refreshSeqRef.current) return;
+        const msg = err instanceof Error ? err.message : 'Failed to load workspace data.';
+        if (msg.toLowerCase().includes('inactivity')) {
+          clearWorkspaceState();
+          setSessionNotice('Session expired after 10 minutes of inactivity.');
+        } else if (msg.toLowerCase().includes('expired') || msg.toLowerCase().includes('unauthorized')) {
+          clearWorkspaceState();
+        } else {
+          notify(msg);
+        }
+      } finally {
+        if (seq === refreshSeqRef.current) {
+          setLoadingWorkspace(false);
         }
       }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Failed to load workspace data.';
-      if (msg.toLowerCase().includes('inactivity')) {
-        clearWorkspaceState();
-        setSessionNotice('Session expired after 10 minutes of inactivity.');
-      } else if (msg.toLowerCase().includes('expired') || msg.toLowerCase().includes('unauthorized')) {
-        clearWorkspaceState();
-      } else {
-        notify(msg);
-      }
-    } finally {
-      setLoadingWorkspace(false);
-    }
-  }, [staffUserId, staffUserRole, notify, clearWorkspaceState]);
+    },
+    [staffUserId, staffUserRole, notify, clearWorkspaceState]
+  );
 
   useEffect(() => {
     if (publicPortalToken) return;
@@ -424,14 +441,23 @@ export default function App() {
     };
   }, [publicPortalToken]);
 
+  // Guard non-admin users from accessing Team & Access tab
   useEffect(() => {
-    if (staffUserId && !publicPortalToken) {
-      if (staffUserRole !== 'administrator' && activeTab === 'team') {
-        setActiveTab('dashboard');
-      }
-      void refreshWorkspace();
+    if (staffUserId && staffUserRole !== 'administrator' && activeTab === 'team') {
+      setActiveTab('dashboard');
     }
-  }, [staffUserId, staffUserRole, publicPortalToken, refreshWorkspace, activeTab]);
+  }, [staffUserId, staffUserRole, activeTab]);
+
+  // Initial workspace data load once per authenticated user session (never looped on tab switches or state updates)
+  useEffect(() => {
+    if (!staffUserId || publicPortalToken) {
+      loadedForUserRef.current = null;
+      return;
+    }
+    if (loadedForUserRef.current === staffUserId) return;
+    loadedForUserRef.current = staffUserId;
+    void refreshWorkspace({ showSpinner: true });
+  }, [staffUserId, publicPortalToken, refreshWorkspace]);
 
   // Automatic page-view audit logging when authenticated staff navigates views
   useEffect(() => {
@@ -993,7 +1019,7 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => void refreshWorkspace()}
+                onClick={() => void refreshWorkspace({ showSpinner: true })}
                 disabled={loadingWorkspace}
                 className="inline-flex items-center gap-1.5 rounded-md border border-[#CBD5E1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-50 cursor-pointer whitespace-nowrap"
               >
@@ -1112,6 +1138,7 @@ export default function App() {
 
         {selectedCandidate && (
           <CandidateDetailDrawer
+            key={selectedCandidate.id}
             candidate={selectedCandidate}
             slots={slots}
             staffUser={staffUser}

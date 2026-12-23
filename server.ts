@@ -2470,35 +2470,16 @@ function requireRole(...allowedRoles: StaffRole[]) {
 // =============================================================================
 // HYDRATION HELPERS
 // =============================================================================
-async function hydrateCandidate(
+function buildHydratedCandidate(
   row: Record<string, unknown>,
+  docs: Array<Record<string, unknown>>,
+  bookingRow: Record<string, unknown> | undefined,
+  offerRow: Record<string, unknown> | undefined,
+  recentEmails: Array<Record<string, unknown>> | undefined,
   _role: StaffRole | 'CANDIDATE',
-  req?: Request
+  baseUrl?: string
 ) {
-  const candidateId = Number(row.id);
   const isCandidatePortal = _role === 'CANDIDATE';
-
-  const [docs, bookingRow, offerRow, recentEmails] = await Promise.all([
-    db
-      .prepare('SELECT * FROM candidate_documents WHERE candidate_id = ? ORDER BY id ASC')
-      .all<Record<string, unknown>>(candidateId),
-    db
-      .prepare(`
-        SELECT b.*, s.date, s.start_time, s.end_time, s.location_or_link, s.interviewer_name, s.mode
-        FROM interview_bookings b
-        JOIN interview_slots s ON s.id = b.slot_id
-        WHERE b.candidate_id = ? AND b.status IN ('CONFIRMED', 'COMPLETED')
-        ORDER BY b.id DESC
-        LIMIT 1
-      `)
-      .get<Record<string, unknown>>(candidateId),
-    db.prepare('SELECT * FROM offers WHERE candidate_id = ? LIMIT 1').get<Record<string, unknown>>(candidateId),
-    isCandidatePortal
-      ? Promise.resolve(undefined)
-      : db
-          .prepare('SELECT * FROM email_logs WHERE candidate_id = ? ORDER BY id DESC LIMIT 15')
-          .all<Record<string, unknown>>(candidateId),
-  ]);
 
   let skills: string[] = [];
   try {
@@ -2509,7 +2490,7 @@ async function hydrateCandidate(
   }
 
   const portalToken = String(row.portal_token || '');
-  const portalUrl = req && portalToken ? `${getAppBaseUrl(req)}/?portal=${portalToken}` : undefined;
+  const portalUrl = baseUrl && portalToken ? `${baseUrl}/?portal=${portalToken}` : undefined;
   const appFormDoc = docs.find((d) => String(d.doc_type) === 'APPLICATION_FORM');
   const discDoc = docs.find((d) => String(d.doc_type) === 'DISC');
   const vakadDoc = docs.find((d) => String(d.doc_type) === 'VAKAD');
@@ -2608,6 +2589,110 @@ async function hydrateCandidate(
       : null,
     recent_emails: recentEmails,
   };
+}
+
+async function hydrateCandidate(
+  row: Record<string, unknown>,
+  role: StaffRole | 'CANDIDATE',
+  req?: Request
+) {
+  const candidateId = Number(row.id);
+  const isCandidatePortal = role === 'CANDIDATE';
+
+  const [docs, bookingRow, offerRow, recentEmails] = await Promise.all([
+    db
+      .prepare('SELECT * FROM candidate_documents WHERE candidate_id = ? ORDER BY id ASC')
+      .all<Record<string, unknown>>(candidateId),
+    db
+      .prepare(`
+        SELECT b.*, s.date, s.start_time, s.end_time, s.location_or_link, s.interviewer_name, s.mode
+        FROM interview_bookings b
+        JOIN interview_slots s ON s.id = b.slot_id
+        WHERE b.candidate_id = ? AND b.status IN ('CONFIRMED', 'COMPLETED')
+        ORDER BY b.id DESC
+        LIMIT 1
+      `)
+      .get<Record<string, unknown>>(candidateId),
+    db.prepare('SELECT * FROM offers WHERE candidate_id = ? LIMIT 1').get<Record<string, unknown>>(candidateId),
+    isCandidatePortal
+      ? Promise.resolve(undefined)
+      : db
+          .prepare('SELECT * FROM email_logs WHERE candidate_id = ? ORDER BY id DESC LIMIT 15')
+          .all<Record<string, unknown>>(candidateId),
+  ]);
+
+  const baseUrl = req ? getAppBaseUrl(req) : undefined;
+  return buildHydratedCandidate(row, docs, bookingRow, offerRow, recentEmails, role, baseUrl);
+}
+
+async function hydrateCandidatesBulk(
+  rows: Array<Record<string, unknown>>,
+  role: StaffRole,
+  req?: Request
+) {
+  if (rows.length === 0) return [];
+
+  const [allDocs, allBookings, allOffers, allEmails] = await Promise.all([
+    db.prepare('SELECT * FROM candidate_documents ORDER BY id ASC').all<Record<string, unknown>>(),
+    db
+      .prepare(`
+        SELECT b.*, s.date, s.start_time, s.end_time, s.location_or_link, s.interviewer_name, s.mode
+        FROM interview_bookings b
+        JOIN interview_slots s ON s.id = b.slot_id
+        WHERE b.status IN ('CONFIRMED', 'COMPLETED')
+        ORDER BY b.id DESC
+      `)
+      .all<Record<string, unknown>>(),
+    db.prepare('SELECT * FROM offers ORDER BY id DESC').all<Record<string, unknown>>(),
+    db
+      .prepare('SELECT * FROM email_logs WHERE candidate_id IS NOT NULL ORDER BY id DESC')
+      .all<Record<string, unknown>>(),
+  ]);
+
+  const docsByCand = new Map<number, Array<Record<string, unknown>>>();
+  for (const d of allDocs) {
+    const cid = Number(d.candidate_id);
+    const list = docsByCand.get(cid);
+    if (list) list.push(d);
+    else docsByCand.set(cid, [d]);
+  }
+
+  const bookingByCand = new Map<number, Record<string, unknown>>();
+  for (const b of allBookings) {
+    const cid = Number(b.candidate_id);
+    if (!bookingByCand.has(cid)) bookingByCand.set(cid, b);
+  }
+
+  const offerByCand = new Map<number, Record<string, unknown>>();
+  for (const o of allOffers) {
+    const cid = Number(o.candidate_id);
+    if (!offerByCand.has(cid)) offerByCand.set(cid, o);
+  }
+
+  const emailsByCand = new Map<number, Array<Record<string, unknown>>>();
+  for (const e of allEmails) {
+    const cid = Number(e.candidate_id);
+    const list = emailsByCand.get(cid);
+    if (list) {
+      if (list.length < 15) list.push(e);
+    } else {
+      emailsByCand.set(cid, [e]);
+    }
+  }
+
+  const baseUrl = req ? getAppBaseUrl(req) : undefined;
+  return rows.map((row) => {
+    const cid = Number(row.id);
+    return buildHydratedCandidate(
+      row,
+      docsByCand.get(cid) || [],
+      bookingByCand.get(cid),
+      offerByCand.get(cid),
+      emailsByCand.get(cid) || [],
+      role,
+      baseUrl
+    );
+  });
 }
 
 async function hydrateSlot(slot: Record<string, unknown>) {
@@ -4522,7 +4607,7 @@ async function startServer() {
         .prepare('SELECT * FROM candidates ORDER BY applied_date DESC, id DESC')
         .all()) as Array<Record<string, unknown>>;
       const role = req.user!.role;
-      const candidates = await Promise.all(rows.map((r) => hydrateCandidate(r, role, req)));
+      const candidates = await hydrateCandidatesBulk(rows, role, req);
       res.json({ candidates });
     })
   );

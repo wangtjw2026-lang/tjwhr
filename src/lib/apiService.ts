@@ -60,7 +60,7 @@ async function apiFetch<T>(
   url: string,
   options: RequestInit = {},
   auth = true,
-  timeoutMs?: number
+  timeoutMs = 20_000
 ): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (auth) {
@@ -78,7 +78,7 @@ async function apiFetch<T>(
 
   let controller: AbortController | null = null;
   let timerId: ReturnType<typeof setTimeout> | undefined;
-  if (timeoutMs && timeoutMs > 0 && !options.signal) {
+  if (timeoutMs > 0 && !options.signal) {
     controller = new AbortController();
     timerId = setTimeout(() => controller?.abort(), timeoutMs);
   }
