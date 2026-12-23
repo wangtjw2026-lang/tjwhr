@@ -188,6 +188,32 @@ export async function loginStaff(email: string, password: string): Promise<{ tok
   return data;
 }
 
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(
+    '/api/auth/forgot-password',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    },
+    false
+  );
+}
+
+export async function confirmPasswordReset(params: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(
+    '/api/auth/reset-password',
+    {
+      method: 'POST',
+      body: JSON.stringify(params),
+    },
+    false
+  );
+}
+
 export async function fetchCurrentUser(): Promise<StaffUser> {
   const data = await apiFetch<{ user: StaffUser }>('/api/auth/me');
   return data.user;

@@ -2189,6 +2189,69 @@ async function registerActiveSession(userId: number): Promise<string> {
   return sid;
 }
 
+function revokeInMemorySessionsForUser(userId: number): void {
+  for (const [sid, session] of sessionActivityMap.entries()) {
+    if (session.userId === userId) {
+      sessionActivityMap.set(sid, { ...session, revoked: true });
+    }
+  }
+}
+
+const PASSWORD_RESET_CODE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const PASSWORD_RESET_MAX_ATTEMPTS = 5;
+const PASSWORD_RESET_EMAIL_COOLDOWN_MS = 60 * 1000; // 60 seconds between resend requests per email
+const PASSWORD_RESET_RATE_WINDOW_MS = 15 * 60 * 1000; // 15-minute IP rate limit window
+const PASSWORD_RESET_MAX_REQ_PER_IP = 5;
+const PASSWORD_RESET_MAX_VERIFY_PER_IP = 10;
+
+const passwordResetRequestIpBuckets = new Map<string, number[]>();
+const passwordResetVerifyIpBuckets = new Map<string, number[]>();
+const passwordResetEmailCooldownMap = new Map<string, number>();
+
+function checkSlidingWindowLimit(
+  buckets: Map<string, number[]>,
+  key: string,
+  maxRequests: number,
+  windowMs: number
+): { allowed: boolean; retryAfterSeconds: number } {
+  const now = Date.now();
+  const cutoff = now - windowMs;
+  const existing = (buckets.get(key) || []).filter((ts) => ts > cutoff);
+
+  if (existing.length >= maxRequests) {
+    const oldest = existing[0] ?? now;
+    const retryAfterSeconds = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+    buckets.set(key, existing);
+    return { allowed: false, retryAfterSeconds };
+  }
+
+  existing.push(now);
+  if (buckets.size > 2000) {
+    for (const [k, vals] of buckets.entries()) {
+      const pruned = vals.filter((ts) => ts > cutoff);
+      if (pruned.length === 0) buckets.delete(k);
+      else buckets.set(k, pruned);
+    }
+  }
+  buckets.set(key, existing);
+  return { allowed: true, retryAfterSeconds: 0 };
+}
+
+function hashPasswordResetCode(code: string, salt: string): string {
+  return crypto.scryptSync(code, salt, 32).toString('hex');
+}
+
+function verifyPasswordResetCode(code: string, salt: string, expectedHex: string): boolean {
+  try {
+    const derived = crypto.scryptSync(code, salt, 32);
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
 async function recordIdleAutoLogoutOnce(params: {
   req: Request;
   user: AuthPayload;
@@ -2962,6 +3025,391 @@ async function startServer() {
       res.json({
         token,
         user,
+      });
+    })
+  );
+
+  // Forgot Password Step 1: Request a 6-digit one-time reset code via SMTP email
+  app.post(
+    '/api/auth/forgot-password',
+    asyncHandler(async (req: Request, res: Response) => {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        res.status(400).json({ error: 'Please enter a valid work email address.' });
+        return;
+      }
+
+      const { ipAddress } = extractClientContext(req);
+      const ipKey = ipAddress || 'unknown';
+      const ipLimit = checkSlidingWindowLimit(
+        passwordResetRequestIpBuckets,
+        ipKey,
+        PASSWORD_RESET_MAX_REQ_PER_IP,
+        PASSWORD_RESET_RATE_WINDOW_MS
+      );
+      if (!ipLimit.allowed) {
+        res.status(429).json({
+          error: `Too many password reset requests. Please try again in ${Math.ceil(ipLimit.retryAfterSeconds / 60)} minute(s).`,
+        });
+        return;
+      }
+
+      const { transporter, config } = createLiveMailTransporter();
+      if (!transporter) {
+        res.status(503).json({
+          error:
+            'Password reset emails are unavailable because SMTP is not configured on the server. Please configure SMTP_HOST, SMTP_USER, and SMTP_PASS in Settings > Secrets.',
+        });
+        return;
+      }
+
+      const nowMs = Date.now();
+      const lastSentMs = passwordResetEmailCooldownMap.get(email) || 0;
+      if (nowMs - lastSentMs < PASSWORD_RESET_EMAIL_COOLDOWN_MS) {
+        const waitSecs = Math.max(1, Math.ceil((PASSWORD_RESET_EMAIL_COOLDOWN_MS - (nowMs - lastSentMs)) / 1000));
+        res.status(429).json({
+          error: `A reset code was requested recently. Please wait ${waitSecs} seconds before requesting another code.`,
+        });
+        return;
+      }
+      passwordResetEmailCooldownMap.set(email, nowMs);
+      if (passwordResetEmailCooldownMap.size > 2000) {
+        for (const [k, ts] of passwordResetEmailCooldownMap.entries()) {
+          if (nowMs - ts > PASSWORD_RESET_EMAIL_COOLDOWN_MS * 2) {
+            passwordResetEmailCooldownMap.delete(k);
+          }
+        }
+      }
+
+      const genericSuccessMessage =
+        'If an approved staff account matches that work email, a 6-digit password reset code has been sent. Please check your inbox and spam folder.';
+
+      const userRow = await db
+        .prepare(`SELECT id, name, email, role, status FROM users WHERE lower(email) = ?`)
+        .get<{
+          id: number;
+          name: string;
+          email: string;
+          role: StaffRole;
+          status: UserApprovalStatus;
+        }>(email);
+
+      if (!userRow || userRow.status !== 'approved') {
+        await logAudit({
+          req,
+          actorId: userRow?.id ?? null,
+          actorName: userRow ? `${userRow.name} (${userRow.email})` : email,
+          actorRole: userRow ? userRow.role : 'system',
+          pageVisited: 'Login Gate',
+          actionTaken: 'PASSWORD_RESET_REQUESTED',
+          targetEntity: email,
+          details: userRow
+            ? `Password reset ignored for ${userRow.email}: account status is "${userRow.status}" (must be approved).`
+            : `Password reset requested for unregistered email (${email}).`,
+        });
+        res.json({ message: genericSuccessMessage });
+        return;
+      }
+
+      const resetCode = String(crypto.randomInt(100000, 1000000));
+      const salt = crypto.randomBytes(16).toString('hex');
+      const codeHash = hashPasswordResetCode(resetCode, salt);
+      const expiresAtIso = new Date(nowMs + PASSWORD_RESET_CODE_TTL_MS).toISOString();
+      const nowIso = new Date(nowMs).toISOString();
+
+      const insertedTokenId = await db.transaction(async (tx) => {
+        await tx
+          .prepare(`UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at = ''`)
+          .run(nowIso, userRow.id);
+        const info = await tx
+          .prepare(
+            `INSERT INTO password_reset_tokens (user_id, code_salt, code_hash, attempts, expires_at, used_at)
+             VALUES (?, ?, ?, 0, ?, '')`
+          )
+          .run(userRow.id, salt, codeHash, expiresAtIso);
+        return Number(info.lastInsertRowid);
+      });
+
+      const subject = '[TalentFlow MY] Password Reset Verification Code';
+      const emailBody = [
+        `Hello ${userRow.name},`,
+        '',
+        'We received a request to reset the password for your TalentFlow MY staff account.',
+        '',
+        `Your 6-digit verification code is: ${resetCode}`,
+        '',
+        'This code expires in 15 minutes and can only be used once.',
+        'If you did not request a password reset, you can safely ignore this email — your password will remain unchanged.',
+        '',
+        '— TalentFlow MY Security',
+      ].join('\n');
+
+      let deliveryStatus: 'SENT_SMTP' | 'SMTP_FAILED' = 'SMTP_FAILED';
+      let smtpError = '';
+      let messageId = '';
+
+      try {
+        const info = await transporter.sendMail({
+          from: config.from,
+          to: userRow.email,
+          subject,
+          text: emailBody,
+        });
+        deliveryStatus = 'SENT_SMTP';
+        messageId = String(info?.messageId || '').trim().slice(0, 200);
+        console.log(
+          `[Auth Password Reset] SENT_SMTP via ${config.host}:${config.port} -> ${userRow.email} (messageId=${messageId || 'n/a'})`
+        );
+      } catch (err) {
+        deliveryStatus = 'SMTP_FAILED';
+        smtpError = formatSmtpError(err);
+        console.log(
+          `[Auth Password Reset] SMTP_FAILED via ${config.host}:${config.port} -> ${userRow.email}: ${smtpError}`
+        );
+      }
+
+      // Log redacted metadata only — NEVER persist plaintext reset codes in email_logs
+      await db
+        .prepare(
+          `INSERT INTO email_logs (
+            candidate_id, candidate_name, recipient_email, template_type,
+            subject, body_preview, stage_triggered, delivery_status, smtp_error, message_id, triggered_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          null,
+          userRow.name,
+          userRow.email,
+          'STAFF_PASSWORD_RESET',
+          subject,
+          'One-time 6-digit staff password reset code dispatched (code redacted for security; expires in 15 minutes).',
+          0,
+          deliveryStatus,
+          smtpError,
+          messageId,
+          'Password Reset Self-Service'
+        );
+
+      await logAudit({
+        req,
+        actorId: userRow.id,
+        actorName: `${userRow.name} (${userRow.email})`,
+        actorRole: userRow.role,
+        pageVisited: 'Login Gate',
+        actionTaken: 'PASSWORD_RESET_REQUESTED',
+        targetEntity: `${userRow.name} (${userRow.email})`,
+        details:
+          deliveryStatus === 'SENT_SMTP'
+            ? `Dispatched 15-minute one-time password reset code to ${userRow.email} via SMTP (${config.host}).`
+            : `Failed to deliver password reset code to ${userRow.email}: ${smtpError}`,
+      });
+
+      if (deliveryStatus !== 'SENT_SMTP') {
+        await db
+          .prepare(`UPDATE password_reset_tokens SET used_at = ? WHERE id = ?`)
+          .run(new Date().toISOString(), insertedTokenId);
+        passwordResetEmailCooldownMap.delete(email);
+        res.status(502).json({
+          error:
+            'Unable to send the reset email via SMTP right now. Please verify your SMTP settings or try again shortly.',
+        });
+        return;
+      }
+
+      res.json({ message: genericSuccessMessage });
+    })
+  );
+
+  // Forgot Password Step 2: Verify 6-digit code, update password, and revoke active sessions
+  app.post(
+    '/api/auth/reset-password',
+    asyncHandler(async (req: Request, res: Response) => {
+      const email = String(req.body?.email || '').trim().toLowerCase();
+      const code = String(req.body?.code || '').replace(/\s+/g, '').trim();
+      const newPassword = String(req.body?.newPassword || '');
+
+      const { ipAddress } = extractClientContext(req);
+      const ipKey = ipAddress || 'unknown';
+      const ipLimit = checkSlidingWindowLimit(
+        passwordResetVerifyIpBuckets,
+        ipKey,
+        PASSWORD_RESET_MAX_VERIFY_PER_IP,
+        PASSWORD_RESET_RATE_WINDOW_MS
+      );
+      if (!ipLimit.allowed) {
+        res.status(429).json({
+          error: `Too many reset attempts. Please try again in ${Math.ceil(ipLimit.retryAfterSeconds / 60)} minute(s).`,
+        });
+        return;
+      }
+
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        res.status(400).json({ error: 'Please enter a valid work email address.' });
+        return;
+      }
+      if (!/^\d{6}$/.test(code)) {
+        res.status(400).json({ error: 'Please enter the 6-digit numeric verification code from your email.' });
+        return;
+      }
+      if (newPassword.length < 8 || newPassword.length > 72) {
+        res.status(400).json({ error: 'New password must be between 8 and 72 characters.' });
+        return;
+      }
+
+      const invalidCodeMsg = 'Invalid or expired verification code. Please check the code or request a new one.';
+
+      const userRow = await db
+        .prepare(`SELECT id, name, email, role, status FROM users WHERE lower(email) = ?`)
+        .get<{
+          id: number;
+          name: string;
+          email: string;
+          role: StaffRole;
+          status: UserApprovalStatus;
+        }>(email);
+
+      if (!userRow || userRow.status !== 'approved') {
+        await logAudit({
+          req,
+          actorId: userRow?.id ?? null,
+          actorName: userRow ? `${userRow.name} (${userRow.email})` : email,
+          actorRole: userRow ? userRow.role : 'system',
+          pageVisited: 'Login Gate',
+          actionTaken: 'PASSWORD_RESET_FAILED',
+          targetEntity: email,
+          details: `Password reset verification failed for ${email}: account not found or not approved.`,
+        });
+        res.status(400).json({ error: invalidCodeMsg });
+        return;
+      }
+
+      const tokenRow = await db
+        .prepare(
+          `SELECT id, code_salt, code_hash, attempts, expires_at
+           FROM password_reset_tokens
+           WHERE user_id = ? AND used_at = ''
+           ORDER BY id DESC
+           LIMIT 1`
+        )
+        .get<{
+          id: number;
+          code_salt: string;
+          code_hash: string;
+          attempts: number;
+          expires_at: string;
+        }>(userRow.id);
+
+      if (!tokenRow) {
+        await logAudit({
+          req,
+          actorId: userRow.id,
+          actorName: `${userRow.name} (${userRow.email})`,
+          actorRole: userRow.role,
+          pageVisited: 'Login Gate',
+          actionTaken: 'PASSWORD_RESET_FAILED',
+          targetEntity: `${userRow.name} (${userRow.email})`,
+          details: `Password reset failed for ${userRow.email}: no active reset code found.`,
+        });
+        res.status(400).json({ error: invalidCodeMsg });
+        return;
+      }
+
+      const nowMs = Date.now();
+      const expiresMs = new Date(tokenRow.expires_at).getTime();
+      const currentAttempts = Number(tokenRow.attempts ?? 0);
+
+      if (Number.isNaN(expiresMs) || expiresMs < nowMs || currentAttempts >= PASSWORD_RESET_MAX_ATTEMPTS) {
+        await db
+          .prepare(`UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at = ''`)
+          .run(new Date(nowMs).toISOString(), tokenRow.id);
+        await logAudit({
+          req,
+          actorId: userRow.id,
+          actorName: `${userRow.name} (${userRow.email})`,
+          actorRole: userRow.role,
+          pageVisited: 'Login Gate',
+          actionTaken: 'PASSWORD_RESET_FAILED',
+          targetEntity: `${userRow.name} (${userRow.email})`,
+          details: `Password reset failed for ${userRow.email}: code expired or exceeded maximum attempts.`,
+        });
+        res.status(400).json({
+          error: 'This verification code has expired or reached the maximum number of attempts. Please request a new code.',
+        });
+        return;
+      }
+
+      const isValid = verifyPasswordResetCode(code, tokenRow.code_salt, tokenRow.code_hash);
+      if (!isValid) {
+        const nextAttempts = currentAttempts + 1;
+        if (nextAttempts >= PASSWORD_RESET_MAX_ATTEMPTS) {
+          await db
+            .prepare(`UPDATE password_reset_tokens SET attempts = ?, used_at = ? WHERE id = ?`)
+            .run(nextAttempts, new Date(nowMs).toISOString(), tokenRow.id);
+        } else {
+          await db
+            .prepare(`UPDATE password_reset_tokens SET attempts = ? WHERE id = ?`)
+            .run(nextAttempts, tokenRow.id);
+        }
+
+        await logAudit({
+          req,
+          actorId: userRow.id,
+          actorName: `${userRow.name} (${userRow.email})`,
+          actorRole: userRow.role,
+          pageVisited: 'Login Gate',
+          actionTaken: 'PASSWORD_RESET_FAILED',
+          targetEntity: `${userRow.name} (${userRow.email})`,
+          details: `Password reset failed for ${userRow.email}: incorrect verification code (attempt ${nextAttempts}/${PASSWORD_RESET_MAX_ATTEMPTS}).`,
+        });
+        res.status(400).json({ error: invalidCodeMsg });
+        return;
+      }
+
+      const newPasswordHash = bcrypt.hashSync(newPassword, 10);
+      const usedAtIso = new Date(nowMs).toISOString();
+
+      const updated = await db.transaction(async (tx) => {
+        const claim = await tx
+          .prepare(`UPDATE password_reset_tokens SET used_at = ? WHERE id = ? AND used_at = ''`)
+          .run(usedAtIso, tokenRow.id);
+        if (claim.changes !== 1) {
+          return false;
+        }
+        await tx
+          .prepare(`UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at = ''`)
+          .run(usedAtIso, userRow.id);
+        await tx
+          .prepare(
+            `UPDATE users
+             SET password_hash = ?,
+                 token_version = COALESCE(token_version, 1) + 1,
+                 last_active_at = ''
+             WHERE id = ?`
+          )
+          .run(newPasswordHash, userRow.id);
+        return true;
+      });
+
+      if (!updated) {
+        res.status(400).json({ error: invalidCodeMsg });
+        return;
+      }
+
+      revokeInMemorySessionsForUser(userRow.id);
+
+      await logAudit({
+        req,
+        actorId: userRow.id,
+        actorName: `${userRow.name} (${userRow.email})`,
+        actorRole: userRow.role,
+        pageVisited: 'Login Gate',
+        actionTaken: 'PASSWORD_RESET_COMPLETED',
+        targetEntity: `${userRow.name} (${userRow.email})`,
+        details: `Password reset completed via verified email code for ${userRow.email}. All previous active sessions were revoked.`,
+      });
+
+      res.json({
+        message: 'Your password has been reset successfully. Please sign in with your new password.',
       });
     })
   );
