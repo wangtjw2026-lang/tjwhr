@@ -342,8 +342,11 @@ export default function App() {
     }
   };
 
+  const staffUserId = staffUser?.id ?? null;
+  const staffUserRole = staffUser?.role ?? null;
+
   const refreshWorkspace = useCallback(async () => {
-    if (!staffUser) return;
+    if (!staffUserId || !staffUserRole) return;
     setLoadingWorkspace(true);
     try {
       const [cands, fetchedSlots, emails, audits, users] = await Promise.all([
@@ -351,7 +354,7 @@ export default function App() {
         fetchInterviewSlots(),
         fetchEmailLogs(),
         fetchAuditLogs(),
-        staffUser.role === 'administrator' ? fetchStaffUsers() : Promise.resolve([]),
+        staffUserRole === 'administrator' ? fetchStaffUsers() : Promise.resolve([]),
       ]);
       setCandidates(cands);
       setSlots(fetchedSlots);
@@ -359,20 +362,28 @@ export default function App() {
       setAuditLogs(audits);
       setStaffUsers(users);
       if (users.length > 0) {
-        const refreshedSelf = users.find((u) => u.id === staffUser.id);
+        const refreshedSelf = users.find((u) => u.id === staffUserId);
         if (refreshedSelf) {
-          setStaffUser((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  two_fa_enabled: refreshedSelf.two_fa_enabled,
-                  two_fa_method: refreshedSelf.two_fa_method,
-                  two_fa_change_status: refreshedSelf.two_fa_change_status,
-                  two_fa_requested_state: refreshedSelf.two_fa_requested_state,
-                  two_fa_approved_by: refreshedSelf.two_fa_approved_by,
-                }
-              : prev
-          );
+          setStaffUser((prev) => {
+            if (!prev) return prev;
+            if (
+              prev.two_fa_enabled === refreshedSelf.two_fa_enabled &&
+              prev.two_fa_method === refreshedSelf.two_fa_method &&
+              prev.two_fa_change_status === refreshedSelf.two_fa_change_status &&
+              prev.two_fa_requested_state === refreshedSelf.two_fa_requested_state &&
+              prev.two_fa_approved_by === refreshedSelf.two_fa_approved_by
+            ) {
+              return prev;
+            }
+            return {
+              ...prev,
+              two_fa_enabled: refreshedSelf.two_fa_enabled,
+              two_fa_method: refreshedSelf.two_fa_method,
+              two_fa_change_status: refreshedSelf.two_fa_change_status,
+              two_fa_requested_state: refreshedSelf.two_fa_requested_state,
+              two_fa_approved_by: refreshedSelf.two_fa_approved_by,
+            };
+          });
         }
       }
     } catch (err) {
@@ -388,7 +399,7 @@ export default function App() {
     } finally {
       setLoadingWorkspace(false);
     }
-  }, [staffUser, notify, clearWorkspaceState]);
+  }, [staffUserId, staffUserRole, notify, clearWorkspaceState]);
 
   useEffect(() => {
     if (publicPortalToken) return;
@@ -414,13 +425,13 @@ export default function App() {
   }, [publicPortalToken]);
 
   useEffect(() => {
-    if (staffUser && !publicPortalToken) {
-      if (staffUser.role !== 'administrator' && activeTab === 'team') {
+    if (staffUserId && !publicPortalToken) {
+      if (staffUserRole !== 'administrator' && activeTab === 'team') {
         setActiveTab('dashboard');
       }
       void refreshWorkspace();
     }
-  }, [staffUser, publicPortalToken, refreshWorkspace, activeTab]);
+  }, [staffUserId, staffUserRole, publicPortalToken, refreshWorkspace, activeTab]);
 
   // Automatic page-view audit logging when authenticated staff navigates views
   useEffect(() => {
@@ -643,11 +654,13 @@ export default function App() {
         <aside className="w-full lg:w-64 shrink-0 border-b lg:border-b-0 lg:border-r border-[#E2E8F0] bg-white flex flex-col">
           <div className="px-5 py-4 border-b border-[#E2E8F0] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-[#0F766E] text-white font-bold text-xs tracking-wide">
-                TF
-              </div>
+              <img
+                src="/tjw-logo.png"
+                alt="TJW HR - Recruitment"
+                className="h-9 w-auto object-contain shrink-0"
+              />
               <div>
-                <div className="text-sm font-bold text-[#0F172A] leading-tight">TalentFlow MY</div>
+                <div className="text-sm font-bold text-[#0F172A] leading-tight">TJW HR - Recruitment</div>
                 <div className="text-[11px] text-[#64748B]">Enterprise ATS · SQLite</div>
               </div>
             </div>
@@ -1103,7 +1116,12 @@ export default function App() {
             slots={slots}
             staffUser={staffUser}
             onClose={() => setSelectedCandidateId(null)}
-            onUpdated={async () => {
+            onUpdated={async (updatedCandidate) => {
+              if (updatedCandidate) {
+                setCandidates((prev) =>
+                  prev.map((c) => (c.id === updatedCandidate.id ? updatedCandidate : c))
+                );
+              }
               await refreshWorkspace();
             }}
             onNotify={notify}

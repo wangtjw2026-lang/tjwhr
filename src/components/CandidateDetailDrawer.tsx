@@ -180,6 +180,7 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
 
   // Stage 5-8 Docs & Qualification
   const [discProfile, setDiscProfile] = useState(candidate.disc_profile || '');
+  const [checklistSavedMsg, setChecklistSavedMsg] = useState('');
   const [docFlags, setDocFlags] = useState<
     Record<DocType, { completed: boolean; verified: boolean; not_applicable: boolean }>
   >(() => buildDocFlags(candidate));
@@ -220,9 +221,11 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   );
   const [whatsAppPopoverOpen, setWhatsAppPopoverOpen] = useState(false);
 
+  // Only reset editable form fields when switching to a different candidate (never on parent re-renders)
   useEffect(() => {
     setScreeningRemarks(candidate.screening_remarks || '');
     setDiscProfile(candidate.disc_profile || '');
+    setChecklistSavedMsg('');
     setDocFlags(buildDocFlags(candidate));
     setQualRemarks(candidate.qualification_remarks || '');
     setInterviewFeedback(candidate.interview_feedback || '');
@@ -241,7 +244,8 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
       setOfferTerms(candidate.offer.offer_terms_summary);
       setOfferResponseNote(candidate.offer.candidate_response_note || '');
     }
-  }, [candidate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [candidate.id]);
 
   const normalizedWhatsAppPhone = normalizeMalaysiaMobile(candidate.phone);
   const whatsAppDisabledReason = normalizedWhatsAppPhone
@@ -398,6 +402,7 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
     if (!isAdmin) return;
     setBusy(true);
     setError('');
+    setChecklistSavedMsg('');
     try {
       const payload = DOC_META.map((m) => ({
         doc_type: m.type,
@@ -405,9 +410,16 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
         verified: docFlags[m.type].verified,
         not_applicable: docFlags[m.type].not_applicable,
       }));
-      const updated = await updateCandidateDocsChecklist(candidate.id, payload, discProfile);
+      const trimmedDisc = discProfile.trim();
+      const updated = await updateCandidateDocsChecklist(candidate.id, payload, trimmedDisc);
+      setDiscProfile(updated.disc_profile ?? trimmedDisc);
+      setDocFlags(buildDocFlags(updated));
       await onUpdated(updated);
-      onNotify(`Saved document & assessment verification checklist for ${candidate.full_name}.`);
+      const confirmation = updated.disc_profile
+        ? `Saved checklist & DISC profile ("${updated.disc_profile}") for ${candidate.full_name}.`
+        : `Saved document & assessment verification checklist for ${candidate.full_name}.`;
+      setChecklistSavedMsg(confirmation);
+      onNotify(confirmation);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save checklist.');
     } finally {
@@ -421,6 +433,10 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
     setError('');
     try {
       const updated = await uploadCandidateDocument(candidate.id, docType, file);
+      setDocFlags(buildDocFlags(updated));
+      if (docType === 'DISC' && updated.disc_profile) {
+        setDiscProfile((prev) => (prev.trim() ? prev : updated.disc_profile));
+      }
       await onUpdated(updated);
       const scannedDoc = updated.documents.find((d) => d.doc_type === docType);
       if (scannedDoc?.ai_verified_status === 'AI_FAILED') {
@@ -443,6 +459,10 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
     setError('');
     try {
       const updated = await reanalyzeDocumentWithAi(doc.id);
+      setDocFlags(buildDocFlags(updated));
+      if (doc.doc_type === 'DISC' && updated.disc_profile) {
+        setDiscProfile(updated.disc_profile);
+      }
       await onUpdated(updated);
       const refreshedDoc = updated.documents.find((d) => d.id === doc.id);
       if (refreshedDoc?.ai_verified_status === 'AI_FAILED') {
@@ -1054,7 +1074,7 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                     <h3 className="text-sm font-bold text-[#0F172A]">Stage 3–4 · HR Screening Decision</h3>
                     <p className="text-xs text-[#64748B]">
                       {isAdmin
-                        ? 'Selecting "Proceed to Next Stage" automatically emails the online Employment Application Form & DISC Assessment links along with the Candidate Self-Service Portal link for academic certificate uploads.'
+                        ? 'Selecting "Proceed to Next Stage" automatically emails the candidate their single Candidate Self-Service Portal link to complete all required online forms and assessments (STEP 1) and upload academic certificates (STEP 2).'
                         : 'Recorded screening decision and HR reviewer notes.'}
                     </p>
                   </div>
@@ -1736,35 +1756,59 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                 </table>
               </div>
 
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="flex-1 min-w-[220px]">
-                  <label className="block text-xs font-semibold text-[#334155] mb-1">
-                    DISC Personality Profile Result
-                  </label>
-                  {isAdmin ? (
-                    <input
-                      type="text"
-                      value={discProfile}
-                      onChange={(e) => setDiscProfile(e.target.value)}
-                      placeholder="e.g., High D / C — Analytical Driver"
-                      className="w-full rounded-md border border-[#CBD5E1] px-3 py-2 text-xs text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
-                    />
-                  ) : (
-                    <div className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#334155]">
-                      {candidate.disc_profile || 'Not recorded yet'}
-                    </div>
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="flex-1 min-w-[220px]">
+                    <label
+                      htmlFor="disc-profile-result"
+                      className="block text-xs font-semibold text-[#334155] mb-1"
+                    >
+                      DISC Personality Profile Result
+                    </label>
+                    {isAdmin ? (
+                      <input
+                        id="disc-profile-result"
+                        name="disc_profile"
+                        type="text"
+                        autoComplete="off"
+                        value={discProfile}
+                        onChange={(e) => {
+                          setDiscProfile(e.target.value);
+                          if (checklistSavedMsg) setChecklistSavedMsg('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !busy) {
+                            e.preventDefault();
+                            void handleSaveChecklist();
+                          }
+                        }}
+                        placeholder="e.g., High D / C — Analytical Driver"
+                        className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 focus:outline-none"
+                      />
+                    ) : (
+                      <div className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#334155]">
+                        {candidate.disc_profile || 'Not recorded yet'}
+                      </div>
+                    )}
+                  </div>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleSaveChecklist}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-50 cursor-pointer"
+                    >
+                      <ClipboardCheck className="h-3.5 w-3.5" />
+                      {busy ? 'Saving...' : 'Save Checklist Verification'}
+                    </button>
                   )}
                 </div>
-                {isAdmin && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={handleSaveChecklist}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-50"
-                  >
-                    <ClipboardCheck className="h-3.5 w-3.5" />
-                    Save Checklist Verification
-                  </button>
+
+                {checklistSavedMsg && (
+                  <div className="flex items-center gap-1.5 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-xs font-medium text-[#15803D]">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                    <span>{checklistSavedMsg}</span>
+                  </div>
                 )}
               </div>
 

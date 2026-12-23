@@ -274,7 +274,7 @@ export function exportCandidatesToExcelCsv(candidates: CandidateRecord[], _role:
   const link = document.createElement('a');
   const stamp = new Date().toISOString().slice(0, 10);
   link.href = url;
-  link.setAttribute('download', `TalentFlow_MY_Recruitment_Report_${stamp}.csv`);
+  link.setAttribute('download', `TJW_HR_Recruitment_Report_${stamp}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

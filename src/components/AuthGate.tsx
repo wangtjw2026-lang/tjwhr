@@ -285,7 +285,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
       <div className="lg:w-7/12 bg-slate-900 text-slate-100 p-8 sm:p-12 lg:p-16 flex flex-col justify-between">
         <div>
           <div className="font-display text-xl font-bold tracking-tight text-white">
-            TalentFlow MY
+            TJW HR - Recruitment
           </div>
           <p className="text-xs text-slate-400 mt-1">
             Enterprise Recruitment Management System · Self-Hosted Express + SQLite
@@ -296,8 +296,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           </h1>
           <p className="text-slate-300 text-base mt-4 max-w-xl leading-relaxed">
             Manage JobStreet and Email candidate intake, server-side Gemini AI resume scoring,
-            automated Google Apps Script assessments, SPM/UEC/Degree verification, atomic SQLite
-            interview booking, and MYR offers with local protected disk storage.
+            Candidate Self-Service Portal assessments, SPM/UEC/Degree verification, atomic SQLite
+            interview booking, and MYR offers with protected cloud and disk storage.
           </p>
 
           <div className="grid sm:grid-cols-2 gap-6 mt-12 pt-8 border-t border-slate-800 max-w-2xl">
@@ -313,10 +313,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
                 <FileCheck2 className="w-4 h-4 text-teal-400 shrink-0" />
-                <span>Forms, DISC &amp; Protected File Storage</span>
+                <span>Candidate Portal &amp; Protected File Storage</span>
               </div>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Auto-dispatches official Google Apps Script Employment &amp; DISC links and stores uploaded academic PDFs securely on disk.
+                Auto-dispatches Candidate Self-Service Portal invitations for required online forms, assessments, and protected academic certificate uploads.
               </p>
             </div>
             <div className="space-y-1.5">
