@@ -1,10 +1,16 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   ArrowRight,
   BellRing,
   Calendar,
-  FileWarning,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  FileSearch,
   UserPlus,
+  Users,
 } from 'lucide-react';
 import {
   CandidateRecord,
@@ -13,7 +19,12 @@ import {
   STATUS_META,
   WORKFLOW_STAGES,
 } from '../types/ats';
-import { computeDashboardKPIs, getMissingMandatoryDocs, hasPendingDocs } from '../lib/atsHelpers';
+import {
+  computeDashboardKPIs,
+  formatTimestamp,
+  getMissingMandatoryDocs,
+  hasPendingDocs,
+} from '../lib/atsHelpers';
 
 interface DashboardViewProps {
   candidates: CandidateRecord[];
@@ -24,6 +35,69 @@ interface DashboardViewProps {
   onNavigateToDatabase: (presetFilter?: { stage?: number; status?: string }) => void;
   onSendBatchDocReminders: (targets: CandidateRecord[]) => Promise<void>;
   sendingBatchReminders: boolean;
+}
+
+interface FunnelPhaseConfig {
+  id: string;
+  index: string;
+  title: string;
+  rangeLabel: string;
+  stages: number[];
+}
+
+const FUNNEL_PHASES: FunnelPhaseConfig[] = [
+  {
+    id: 'sourcing',
+    index: '01',
+    title: 'Sourcing & Screening',
+    rangeLabel: 'Stages 1–4',
+    stages: [1, 2, 3, 4],
+  },
+  {
+    id: 'forms',
+    index: '02',
+    title: 'Forms & Assessments',
+    rangeLabel: 'Stages 5–6',
+    stages: [5, 6],
+  },
+  {
+    id: 'qualification',
+    index: '03',
+    title: 'Qualification & Review',
+    rangeLabel: 'Stages 7–8',
+    stages: [7, 8],
+  },
+  {
+    id: 'interview',
+    index: '04',
+    title: 'Interview & Evaluation',
+    rangeLabel: 'Stages 9–12',
+    stages: [9, 10, 11, 12],
+  },
+  {
+    id: 'offer',
+    index: '05',
+    title: 'Offer & Onboarding',
+    rangeLabel: 'Stages 13–15',
+    stages: [13, 14, 15],
+  },
+];
+
+const STAGE_TONE_STYLES: Record<'neutral' | 'teal' | 'amber' | 'green' | 'red', string> = {
+  neutral: 'bg-slate-100/90 text-slate-600',
+  teal: 'bg-teal-50 text-teal-700',
+  amber: 'bg-amber-50 text-amber-700',
+  green: 'bg-emerald-50 text-emerald-700',
+  red: 'bg-rose-50 text-rose-700',
+};
+
+interface ActionItem {
+  candidate: CandidateRecord;
+  category: 'docs' | 'review' | 'evaluation' | 'screening' | 'offer';
+  priority: number;
+  tag: string;
+  detail: string;
+  tone: 'amber' | 'teal';
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -37,63 +111,240 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   sendingBatchReminders,
 }) => {
   const isAdmin = role === 'administrator';
-  const kpis = useMemo(() => computeDashboardKPIs(candidates), [candidates]);
+  const [departmentFilter, setDepartmentFilter] = useState<string>('');
+  const [showAllStages, setShowAllStages] = useState<boolean>(false);
+  const [rightPanelMode, setRightPanelMode] = useState<'interviews' | 'activity' | null>(null);
 
-  const kpiItems = [
-    { label: 'Total Applications Received', value: kpis.totalApplications, group: 'Intake', tone: 'text-slate-900' },
-    { label: 'New Candidates', value: kpis.newCandidates, group: 'Intake', tone: 'text-slate-900' },
-    { label: 'Pending Resume Screening', value: kpis.pendingResumeScreening, group: 'Screening', tone: kpis.pendingResumeScreening > 0 ? 'text-amber-700' : 'text-slate-900' },
-    { label: 'Shortlisted Candidates', value: kpis.shortlistedCandidates, group: 'Screening', tone: 'text-teal-700' },
-    { label: 'Rejected Candidates', value: kpis.rejectedCandidates, group: 'Screening', tone: kpis.rejectedCandidates > 0 ? 'text-red-700' : 'text-slate-900' },
-    { label: 'Pending Documents', value: kpis.pendingDocuments, group: 'Verification', tone: kpis.pendingDocuments > 0 ? 'text-amber-700' : 'text-slate-900' },
-    { label: 'Qualified Candidates', value: kpis.qualifiedCandidates, group: 'Verification', tone: 'text-emerald-700' },
-    { label: 'Not Qualified Candidates', value: kpis.notQualifiedCandidates, group: 'Verification', tone: kpis.notQualifiedCandidates > 0 ? 'text-red-700' : 'text-slate-900' },
-    { label: 'Interview Invitations Sent', value: kpis.interviewInvitationsSent, group: 'Interview', tone: 'text-teal-700' },
-    { label: 'Confirmed Interviews', value: kpis.confirmedInterviews, group: 'Interview', tone: 'text-teal-700' },
-    { label: 'Pending Interview Evaluations', value: kpis.pendingInterviewEvaluations, group: 'Interview', tone: kpis.pendingInterviewEvaluations > 0 ? 'text-amber-700' : 'text-slate-900' },
-    { label: 'Employment Offers Sent', value: kpis.employmentOffersSent, group: 'Offer', tone: 'text-teal-700' },
-    { label: 'Offers Accepted', value: kpis.offersAccepted, group: 'Offer', tone: 'text-emerald-700' },
-    { label: 'Offers Rejected', value: kpis.offersRejected, group: 'Offer', tone: kpis.offersRejected > 0 ? 'text-red-700' : 'text-slate-900' },
-    { label: 'Pending Offer Responses', value: kpis.pendingOfferResponses, group: 'Offer', tone: kpis.pendingOfferResponses > 0 ? 'text-amber-700' : 'text-slate-900' },
-  ];
+  const departments = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of candidates) {
+      if (c.department) set.add(c.department);
+    }
+    return Array.from(set).sort();
+  }, [candidates]);
+
+  const filteredCandidates = useMemo(() => {
+    if (!departmentFilter) return candidates;
+    return candidates.filter((c) => c.department === departmentFilter);
+  }, [candidates, departmentFilter]);
+
+  const kpis = useMemo(() => computeDashboardKPIs(filteredCandidates), [filteredCandidates]);
+
+  const activeCandidateCount = useMemo(
+    () =>
+      filteredCandidates.filter(
+        (c) =>
+          c.status !== 'rejected_screening' &&
+          c.status !== 'not_qualified' &&
+          c.status !== 'rejected_post_interview' &&
+          c.status !== 'offer_rejected' &&
+          c.status !== 'offer_expired'
+      ).length,
+    [filteredCandidates]
+  );
 
   const stageCounts = useMemo(() => {
     const map = new Map<number, number>();
-    for (const c of candidates) {
+    for (const c of filteredCandidates) {
       map.set(c.stage, (map.get(c.stage) ?? 0) + 1);
     }
     return WORKFLOW_STAGES.map((s) => ({
       ...s,
       count: map.get(s.stage) ?? 0,
     }));
-  }, [candidates]);
+  }, [filteredCandidates]);
 
-  const maxStageCount = Math.max(1, ...stageCounts.map((s) => s.count));
+  const phaseSummaries = useMemo(() => {
+    const stageMap = new Map<number, number>();
+    for (const s of stageCounts) {
+      stageMap.set(s.stage, s.count);
+    }
 
-  const pendingScreeningQueue = useMemo(
-    () => candidates.filter((c) => c.status === 'new' || c.status === 'pending_screening'),
-    [candidates]
+    const total = Math.max(1, filteredCandidates.length);
+    return FUNNEL_PHASES.map((phase) => {
+      let count = 0;
+      let leadStage = phase.stages[0];
+      let leadStageCount = -1;
+
+      for (const st of phase.stages) {
+        const c = stageMap.get(st) ?? 0;
+        count += c;
+        if (c > leadStageCount) {
+          leadStageCount = c;
+          leadStage = st;
+        }
+      }
+
+      return {
+        ...phase,
+        count,
+        sharePct: filteredCandidates.length > 0 ? Math.round((count / total) * 100) : 0,
+        targetStage: leadStage,
+      };
+    });
+  }, [stageCounts, filteredCandidates.length]);
+
+  const maxPhaseCount = useMemo(
+    () => Math.max(1, ...phaseSummaries.map((p) => p.count)),
+    [phaseSummaries]
+  );
+
+  const maxStageCount = useMemo(
+    () => Math.max(1, ...stageCounts.map((s) => s.count)),
+    [stageCounts]
   );
 
   const pendingDocsQueue = useMemo(
-    () => candidates.filter((c) => hasPendingDocs(c)),
-    [candidates]
+    () => filteredCandidates.filter((c) => hasPendingDocs(c)),
+    [filteredCandidates]
   );
 
-  const upcomingBookedSlots = useMemo(
-    () => slots.filter((s) => s.booked_count > 0 && s.status === 'ACTIVE').slice(0, 5),
-    [slots]
-  );
+  const actionItems = useMemo<ActionItem[]>(() => {
+    const items: ActionItem[] = [];
+
+    for (const c of filteredCandidates) {
+      if (hasPendingDocs(c)) {
+        const missing = getMissingMandatoryDocs(c);
+        items.push({
+          candidate: c,
+          category: 'docs',
+          priority: 1,
+          tag: 'Missing Docs',
+          detail: `${missing.length} required ${missing.length === 1 ? 'item' : 'items'} outstanding`,
+          tone: 'amber',
+        });
+      } else if (c.status === 'docs_under_review') {
+        items.push({
+          candidate: c,
+          category: 'review',
+          priority: 2,
+          tag: 'Review Docs',
+          detail: 'Submitted forms & certificates awaiting verification',
+          tone: 'amber',
+        });
+      } else if (
+        (c.status === 'interview_completed' || c.status === 'interview_confirmed') &&
+        c.post_interview_decision === 'pending' &&
+        c.stage >= 11
+      ) {
+        items.push({
+          candidate: c,
+          category: 'evaluation',
+          priority: 3,
+          tag: 'Panel Evaluation',
+          detail: 'Interview complete — awaiting hiring decision',
+          tone: 'amber',
+        });
+      } else if (c.status === 'new' || c.status === 'pending_screening') {
+        items.push({
+          candidate: c,
+          category: 'screening',
+          priority: 4,
+          tag: 'Initial Screening',
+          detail: `${c.source} · ${c.ai_score}% AI fit`,
+          tone: 'teal',
+        });
+      } else if (c.offer?.status === 'Offer Sent' || c.offer?.status === 'Pending Response') {
+        items.push({
+          candidate: c,
+          category: 'offer',
+          priority: 5,
+          tag: 'Offer Pending',
+          detail: c.offer.deadline_date
+            ? `Awaiting response · due ${c.offer.deadline_date}`
+            : 'Awaiting candidate offer response',
+          tone: 'teal',
+        });
+      }
+    }
+
+    return items.sort((a, b) => {
+      if (a.priority !== b.priority) return a.priority - b.priority;
+      return (b.candidate.updated_at || '').localeCompare(a.candidate.updated_at || '');
+    });
+  }, [filteredCandidates]);
+
+  const upcomingBookedSlots = useMemo(() => {
+    return slots
+      .filter((s) => s.booked_count > 0 && s.status === 'ACTIVE')
+      .filter((s) => {
+        if (!departmentFilter) return true;
+        const activeBooking = s.bookings.find(
+          (b) => b.status === 'CONFIRMED' || b.status === 'COMPLETED'
+        );
+        const cand = activeBooking
+          ? candidates.find((c) => c.id === activeBooking.candidate_id)
+          : undefined;
+        return s.department === departmentFilter || cand?.department === departmentFilter;
+      })
+      .slice(0, 6);
+  }, [slots, departmentFilter, candidates]);
+
+  const recentCandidates = useMemo(() => {
+    return [...filteredCandidates]
+      .sort((a, b) =>
+        (b.updated_at || b.created_at || '').localeCompare(a.updated_at || a.created_at || '')
+      )
+      .slice(0, 6);
+  }, [filteredCandidates]);
+
+  const activeRightTab =
+    rightPanelMode ?? (upcomingBookedSlots.length > 0 ? 'interviews' : 'activity');
+
+  const handleNavigateScreening = () => {
+    const hasPending = filteredCandidates.some((c) => c.status === 'pending_screening');
+    const hasNew = filteredCandidates.some((c) => c.status === 'new');
+    if (hasPending) {
+      onNavigateToDatabase({ status: 'pending_screening' });
+    } else if (hasNew) {
+      onNavigateToDatabase({ status: 'new' });
+    } else {
+      onNavigateToDatabase();
+    }
+  };
+
+  const handleNavigateInterviews = () => {
+    const hasConfirmed = filteredCandidates.some((c) => c.status === 'interview_confirmed');
+    if (hasConfirmed) {
+      onNavigateToDatabase({ status: 'interview_confirmed' });
+    } else {
+      onNavigateToDatabase();
+    }
+  };
+
+  const handleNavigateOffers = () => {
+    const hasAccepted = filteredCandidates.some((c) => c.status === 'offer_accepted');
+    const hasSent = filteredCandidates.some((c) => c.status === 'offer_sent');
+    const hasPending = filteredCandidates.some((c) => c.status === 'offer_pending');
+    if (hasPending) {
+      onNavigateToDatabase({ status: 'offer_pending' });
+    } else if (hasSent) {
+      onNavigateToDatabase({ status: 'offer_sent' });
+    } else if (hasAccepted) {
+      onNavigateToDatabase({ status: 'offer_accepted' });
+    } else {
+      onNavigateToDatabase();
+    }
+  };
+
+  const handleFocusActionQueue = () => {
+    const el = document.getElementById('dashboard-action-required');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      onNavigateToDatabase();
+    }
+  };
 
   if (candidates.length === 0) {
     return (
-      <div className="bg-white border border-slate-200 rounded-lg p-10 max-w-3xl mx-auto mt-6">
-        <h2 className="font-display text-2xl font-bold text-slate-900 [text-wrap:balance]">
-          Ready to launch your Malaysian hiring pipeline
+      <div className="bg-white border border-slate-200/70 rounded-2xl shadow-sm p-10 max-w-3xl mx-auto mt-6">
+        <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900 [text-wrap:balance]">
+          Welcome to TJW HR Recruitment
         </h2>
-        <p className="text-sm text-slate-600 mt-2 leading-relaxed max-w-2xl">
-          Your self-contained Express + SQLite database is initialized with zero pre-populated records and local protected document storage.
-          Register your first candidate to begin screening, document verification, interview scheduling, and MYR offer management.
+        <p className="text-sm text-slate-500 mt-2.5 leading-relaxed max-w-2xl">
+          Your recruitment workspace is ready. Register your first candidate to begin screening,
+          academic document verification, interview scheduling, and MYR offer management.
         </p>
 
         {isAdmin ? (
@@ -101,267 +352,522 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onOpenIntake}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <UserPlus className="w-4 h-4" />
               Register First Candidate
             </button>
           </div>
         ) : (
-          <div className="mt-6 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-            You are signed in with <strong>Manager (View Only)</strong> access. Once an Administrator registers candidates, live KPIs, pipeline milestones, and reports will appear here automatically.
+          <div className="mt-6 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
+            You are signed in with <strong>Manager (View Only)</strong> access. Once an
+            Administrator registers candidates, live metrics and pipeline progress will appear here
+            automatically.
           </div>
         )}
 
-        <div className="grid sm:grid-cols-3 gap-6 mt-8 pt-6 border-t border-slate-200 text-xs text-slate-600">
+        <div className="grid sm:grid-cols-3 gap-6 mt-8 pt-6 border-t border-slate-100 text-xs text-slate-500">
           <div>
-            <p className="font-semibold text-slate-900">Stages 1–4 · Intake & AI Screen</p>
-            <p className="mt-1">JobStreet & Email intake, Gemini AI 0–100% match score, duplicate email/phone guard.</p>
+            <p className="font-semibold text-slate-800">01. Sourcing &amp; Screening</p>
+            <p className="mt-1 leading-relaxed">
+              JobStreet and Email intake with AI match scoring and duplicate contact detection.
+            </p>
           </div>
           <div>
-            <p className="font-semibold text-slate-900">Stages 5–8 · Forms, Assessments &amp; Docs</p>
-            <p className="mt-1">Online Employment Application Form &amp; DISC links plus direct portal uploads for SPM/UEC/Degree/Transcript with Gemini AI verification.</p>
+            <p className="font-semibold text-slate-800">02. Forms &amp; Verification</p>
+            <p className="mt-1 leading-relaxed">
+              Candidate self-service portal for online forms, assessments, and academic certificates.
+            </p>
           </div>
           <div>
-            <p className="font-semibold text-slate-900">Stages 9–15 · Interview & MYR Offer</p>
-            <p className="mt-1">Atomic SQLite slot transactions, panel scorecards, MYR offer builder & candidate portal.</p>
+            <p className="font-semibold text-slate-800">03. Interviews &amp; Offers</p>
+            <p className="mt-1 leading-relaxed">
+              Slot scheduling, panel evaluations, and MYR employment offer tracking.
+            </p>
           </div>
         </div>
       </div>
     );
   }
 
+  const kpiCards = [
+    {
+      label: 'Active Candidates',
+      value: activeCandidateCount,
+      icon: Users,
+      iconTone: 'bg-teal-50/80 text-teal-700',
+      valueTone: 'text-slate-900',
+      onClick: () => onNavigateToDatabase(),
+    },
+    {
+      label: 'Pending Screening',
+      value: kpis.pendingResumeScreening,
+      icon: FileSearch,
+      iconTone:
+        kpis.pendingResumeScreening > 0
+          ? 'bg-amber-50/80 text-amber-700'
+          : 'bg-slate-100/80 text-slate-500',
+      valueTone: kpis.pendingResumeScreening > 0 ? 'text-slate-900' : 'text-slate-700',
+      onClick: handleNavigateScreening,
+    },
+    {
+      label: 'Interviews Scheduled',
+      value: kpis.confirmedInterviews,
+      icon: Calendar,
+      iconTone: 'bg-teal-50/80 text-teal-700',
+      valueTone: 'text-slate-900',
+      onClick: handleNavigateInterviews,
+    },
+    {
+      label: 'Offers & Hired',
+      value: kpis.employmentOffersSent,
+      icon: CheckCircle2,
+      iconTone:
+        kpis.offersAccepted > 0
+          ? 'bg-emerald-50/80 text-emerald-700'
+          : 'bg-teal-50/80 text-teal-700',
+      valueTone: kpis.offersAccepted > 0 ? 'text-emerald-700' : 'text-slate-900',
+      onClick: handleNavigateOffers,
+    },
+    {
+      label: 'Needs Action',
+      value: actionItems.length,
+      icon: AlertCircle,
+      iconTone:
+        actionItems.length > 0
+          ? 'bg-amber-50/80 text-amber-700'
+          : 'bg-slate-100/80 text-slate-500',
+      valueTone: actionItems.length > 0 ? 'text-amber-700' : 'text-slate-700',
+      onClick: handleFocusActionQueue,
+    },
+  ];
+
   return (
-    <div className="space-y-6">
-      {/* All 15 Real-Time Executive KPIs */}
-      <section className="bg-white border border-slate-200 rounded-lg">
-        <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="font-display text-base font-bold text-slate-900">
-              Executive Recruitment KPIs
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Real-time metrics across all 15 recruitment milestones stored in SQLite
-            </p>
-          </div>
+    <div className="space-y-7">
+      {/* Row 1 — Minimal Executive Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-slate-900">
+            Pipeline Dashboard
+          </h2>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Recruitment overview
+            {departmentFilter ? ` · ${departmentFilter}` : ''}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {departments.length > 1 && (
+            <select
+              aria-label="Filter dashboard by department"
+              value={departmentFilter}
+              onChange={(e) => setDepartmentFilter(e.target.value)}
+              className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs focus:border-teal-600 focus:outline-none cursor-pointer"
+            >
+              <option value="">All Departments</option>
+              {departments.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))}
+            </select>
+          )}
+
           <button
             type="button"
             onClick={() => onNavigateToDatabase()}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-800 cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>Open Full Candidate Database</span>
-            <ArrowRight className="w-3.5 h-3.5" />
+            <span>Candidate Database</span>
+            <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
+          </button>
+
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={onOpenIntake}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 px-4 py-2 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Add Candidate</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Row 2 — Key KPI Strip */}
+      <section
+        aria-label="Key recruitment metrics"
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4"
+      >
+        {kpiCards.map((card) => {
+          const Icon = card.icon;
+          return (
+            <button
+              key={card.label}
+              type="button"
+              onClick={card.onClick}
+              className="group bg-white border border-slate-200/70 rounded-2xl shadow-sm p-5 text-left hover:border-teal-300/80 transition-all duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/30"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-500 truncate">
+                  {card.label}
+                </span>
+                <span
+                  className={`w-8 h-8 rounded-xl inline-flex items-center justify-center shrink-0 ${card.iconTone}`}
+                >
+                  <Icon className="w-4 h-4" />
+                </span>
+              </div>
+              <div
+                className={`font-display tabular-nums text-3xl font-semibold tracking-tight mt-3 ${card.valueTone}`}
+              >
+                {card.value}
+              </div>
+            </button>
+          );
+        })}
+      </section>
+
+      {/* Row 3 — Streamlined Stage Funnel (5 Grouped Phases + On-Demand 15-Stage Breakdown) */}
+      <section className="bg-white border border-slate-200/70 rounded-2xl shadow-sm p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-slate-100">
+          <div>
+            <h3 className="font-display text-base font-semibold text-slate-900">
+              Hiring Funnel
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+              {filteredCandidates.length}{' '}
+              {filteredCandidates.length === 1 ? 'candidate' : 'candidates'} across 5 recruitment
+              phases
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAllStages((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white hover:bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <span>{showAllStages ? 'Hide 15-stage detail' : 'Expand all 15 stages'}</span>
+            {showAllStages ? (
+              <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+            )}
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-x divide-y divide-slate-200">
-          {kpiItems.map((item) => (
-            <div key={item.label} className="p-4 hover:bg-slate-50/70 transition-colors">
-              <div className="text-xs text-slate-500 truncate" title={item.label}>
-                {item.label}
-              </div>
-              <div className={`font-mono tabular-nums text-2xl font-semibold mt-1.5 ${item.tone}`}>
-                {item.value}
-              </div>
-              <div className="text-[11px] text-slate-400 mt-1">{item.group}</div>
-            </div>
-          ))}
+        {/* 5 Clean Horizontal Phases */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 pt-5">
+          {phaseSummaries.map((phase) => {
+            const barWidth =
+              phase.count > 0 ? Math.max(10, Math.round((phase.count / maxPhaseCount) * 100)) : 0;
+
+            return (
+              <button
+                key={phase.id}
+                type="button"
+                onClick={() => onNavigateToDatabase({ stage: phase.targetStage })}
+                className="group rounded-xl p-4 text-left hover:bg-slate-50/90 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600/30"
+              >
+                <div className="flex items-center justify-between text-[11px] text-slate-400 tabular-nums">
+                  <span>{phase.index}</span>
+                  <span>{phase.rangeLabel}</span>
+                </div>
+
+                <div className="text-sm font-medium text-slate-800 group-hover:text-teal-800 transition-colors mt-1.5 truncate">
+                  {phase.title}
+                </div>
+
+                <div className="flex items-baseline justify-between gap-2 mt-3.5">
+                  <span className="font-display tabular-nums text-2xl font-semibold text-slate-900">
+                    {phase.count}
+                  </span>
+                  <span className="font-mono tabular-nums text-xs text-slate-400">
+                    {phase.sharePct}%
+                  </span>
+                </div>
+
+                <div className="mt-3 h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-teal-600 transition-all duration-300"
+                    style={{ width: `${barWidth}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
         </div>
+
+        {/* Optional Expandable 15-Stage Granular Breakdown */}
+        {showAllStages && (
+          <div className="mt-6 pt-6 border-t border-slate-100">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-medium text-slate-500">
+                15-stage breakdown — click any stage to filter candidates
+              </span>
+              <span className="font-mono tabular-nums text-xs text-slate-400">
+                {filteredCandidates.length} total
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-1">
+              {stageCounts.map((s) => {
+                const pct =
+                  s.count > 0 ? Math.max(10, Math.round((s.count / maxStageCount) * 100)) : 0;
+
+                return (
+                  <button
+                    key={s.stage}
+                    type="button"
+                    onClick={() => onNavigateToDatabase({ stage: s.stage })}
+                    className="flex items-center gap-3 py-2 px-2.5 -mx-2.5 rounded-lg text-left hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <span className="font-mono tabular-nums text-[11px] text-slate-400 w-5 shrink-0">
+                      {String(s.stage).padStart(2, '0')}
+                    </span>
+                    <span className="text-xs font-medium text-slate-700 truncate flex-1">
+                      {s.title}
+                    </span>
+                    <div className="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden shrink-0">
+                      <div
+                        className="h-full rounded-full bg-teal-600/85"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="font-mono tabular-nums text-xs font-semibold text-slate-900 w-6 text-right shrink-0">
+                      {s.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* Main Split: 15-Stage Pipeline Distribution + Operational Action Queues */}
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-lg">
-          <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
+      {/* Row 4 — Actionable Focus (2-Column Grid) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+        {/* Left: Action Required / Pending Tasks */}
+        <section
+          id="dashboard-action-required"
+          className="bg-white border border-slate-200/70 rounded-2xl shadow-sm p-6 flex flex-col"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
-              <h3 className="font-display text-base font-bold text-slate-900">
-                15-Stage Lifecycle Distribution
+              <h3 className="font-display text-base font-semibold text-slate-900">
+                Action Required
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Click any stage row to filter candidates at that milestone
+              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                {actionItems.length === 0
+                  ? 'No candidates waiting on immediate follow-up'
+                  : `${actionItems.length} ${actionItems.length === 1 ? 'candidate' : 'candidates'} needing attention`}
               </p>
             </div>
-            <span className="font-mono tabular-nums text-xs text-slate-500">
-              {candidates.length} total
-            </span>
+
+            {isAdmin && pendingDocsQueue.length > 0 && (
+              <button
+                type="button"
+                disabled={sendingBatchReminders}
+                onClick={() => onSendBatchDocReminders(pendingDocsQueue)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-50/90 hover:bg-teal-100/80 disabled:opacity-50 px-3 py-1.5 text-xs font-medium text-teal-800 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <BellRing className="w-3.5 h-3.5" />
+                <span>
+                  {sendingBatchReminders
+                    ? 'Sending...'
+                    : `Remind Docs (${pendingDocsQueue.length})`}
+                </span>
+              </button>
+            )}
           </div>
 
-          <div className="divide-y divide-slate-100 px-6 py-2">
-            {stageCounts.map((s) => {
-              const pct = Math.round((s.count / maxStageCount) * 100);
-              return (
+          {actionItems.length === 0 ? (
+            <div className="flex-1 flex flex-col items-center justify-center py-10 text-center">
+              <CheckCircle2 className="w-7 h-7 text-teal-600/70 mb-2.5" />
+              <p className="text-sm font-medium text-slate-700">All caught up</p>
+              <p className="text-xs text-slate-400 mt-1 max-w-xs">
+                Screening, document checks, and interview evaluations are up to date.
+              </p>
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100 mt-1 flex-1">
+              {actionItems.slice(0, 6).map((item) => (
                 <button
-                  key={s.stage}
+                  key={item.candidate.id}
                   type="button"
-                  onClick={() => onNavigateToDatabase({ stage: s.stage })}
-                  className="w-full py-2.5 flex items-center gap-4 text-left hover:bg-slate-50 -mx-2 px-2 rounded transition-colors cursor-pointer"
+                  onClick={() => onSelectCandidate(item.candidate)}
+                  className="group w-full py-3.5 px-3 -mx-3 flex items-center justify-between gap-4 text-left rounded-xl hover:bg-slate-50/80 transition-colors cursor-pointer"
                 >
-                  <span className="font-mono tabular-nums text-xs font-medium text-slate-400 w-6 shrink-0">
-                    {String(s.stage).padStart(2, '0')}
-                  </span>
-                  <div className="w-44 sm:w-52 shrink-0">
-                    <div className="text-xs font-medium text-slate-800 truncate">{s.title}</div>
-                    <div className="text-[11px] text-slate-400">{s.phase}</div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-slate-900 group-hover:text-teal-800 transition-colors truncate">
+                      {item.candidate.full_name}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5 truncate">
+                      {item.candidate.position} · {item.detail}
+                    </div>
                   </div>
-                  <div className="flex-1 h-2 bg-slate-100 rounded-sm overflow-hidden">
-                    <div
-                      className="h-full bg-teal-700 transition-all duration-300"
-                      style={{ width: s.count > 0 ? `${Math.max(8, pct)}%` : '0%' }}
-                    />
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`text-xs font-medium whitespace-nowrap ${
+                        item.tone === 'amber' ? 'text-amber-700' : 'text-teal-700'
+                      }`}
+                    >
+                      {item.tag}
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-teal-600 transition-colors" />
                   </div>
-                  <span className="font-mono tabular-nums text-xs font-semibold text-slate-900 w-8 text-right shrink-0">
-                    {s.count}
-                  </span>
                 </button>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {actionItems.length > 6 && (
+            <div className="pt-4 mt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => onNavigateToDatabase()}
+                className="inline-flex items-center gap-1.5 text-xs font-medium text-teal-700 hover:text-teal-800 cursor-pointer"
+              >
+                <span>View all {actionItems.length} candidates needing action</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </section>
 
-        <div className="lg:col-span-5 space-y-6">
-          {/* Pending Academic Docs & 48h Reminder Queue */}
-          <section className="bg-white border border-slate-200 rounded-lg">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <FileWarning className="w-4 h-4 text-amber-700 shrink-0" />
-                <h3 className="font-display text-sm font-bold text-slate-900 truncate">
-                  Stage 5–6 · Pending Forms & Academic Docs
-                </h3>
-              </div>
-              {isAdmin && pendingDocsQueue.length > 0 && (
-                <button
-                  type="button"
-                  disabled={sendingBatchReminders}
-                  onClick={() => onSendBatchDocReminders(pendingDocsQueue)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 disabled:opacity-50 rounded transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  <BellRing className="w-3.5 h-3.5" />
-                  <span>{sendingBatchReminders ? 'Sending...' : 'Send Reminders'}</span>
-                </button>
-              )}
-            </div>
-
-            {pendingDocsQueue.length === 0 ? (
-              <div className="px-5 py-6 text-xs text-slate-500">
-                No shortlisted candidates currently have outstanding online forms (Application Form, DISC) or academic document uploads.
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {pendingDocsQueue.map((c) => {
-                  const missing = getMissingMandatoryDocs(c);
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => onSelectCandidate(c)}
-                      className="w-full px-5 py-3.5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-slate-900 truncate">{c.full_name}</span>
-                        <span className="font-mono tabular-nums text-xs text-amber-700 shrink-0">
-                          {missing.length} missing
-                        </span>
-                      </div>
-                      <div className="text-xs text-slate-500 mt-0.5 truncate">
-                        {c.position} · {missing.slice(0, 3).join(', ')}
-                        {missing.length > 3 ? ` +${missing.length - 3}` : ''}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Pending Resume Screening Queue */}
-          <section className="bg-white border border-slate-200 rounded-lg">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="font-display text-sm font-bold text-slate-900">
-                Stage 3–4 · Pending Initial Screening
+        {/* Right: Upcoming Interviews & Recent Activity */}
+        <section className="bg-white border border-slate-200/70 rounded-2xl shadow-sm p-6 flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+            <div>
+              <h3 className="font-display text-base font-semibold text-slate-900">
+                {activeRightTab === 'interviews' ? 'Upcoming Interviews' : 'Recent Activity'}
               </h3>
-              <span className="font-mono tabular-nums text-xs text-slate-500">
-                {pendingScreeningQueue.length}
-              </span>
+              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                {activeRightTab === 'interviews'
+                  ? `${upcomingBookedSlots.length} confirmed ${upcomingBookedSlots.length === 1 ? 'session' : 'sessions'}`
+                  : 'Latest candidate updates across the pipeline'}
+              </p>
             </div>
-            {pendingScreeningQueue.length === 0 ? (
-              <div className="px-5 py-6 text-xs text-slate-500">
-                All received resumes have been screened.
-              </div>
-            ) : (
-              <div className="divide-y divide-slate-100">
-                {pendingScreeningQueue.slice(0, 5).map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => onSelectCandidate(c)}
-                    className="w-full px-5 py-3.5 text-left hover:bg-slate-50 transition-colors cursor-pointer flex items-center justify-between gap-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-slate-900 truncate">{c.full_name}</div>
-                      <div className="text-xs text-slate-500 mt-0.5 truncate">
-                        {c.position} · {c.source} · {c.applied_date}
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-mono tabular-nums text-sm font-semibold text-teal-700">
-                        {c.ai_score}%
-                      </div>
-                      <div className="text-[11px] text-slate-400">AI Fit</div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
 
-          {/* Upcoming Confirmed Interviews */}
-          <section className="bg-white border border-slate-200 rounded-lg">
-            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-teal-700 shrink-0" />
-                <h3 className="font-display text-sm font-bold text-slate-900">
-                  Stage 10–11 · Confirmed Interviews
-                </h3>
-              </div>
-              <span className="font-mono tabular-nums text-xs text-slate-500">
-                {upcomingBookedSlots.length} slot(s)
-              </span>
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100/90 shrink-0">
+              <button
+                type="button"
+                onClick={() => setRightPanelMode('interviews')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  activeRightTab === 'interviews'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Interviews
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightPanelMode('activity')}
+                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  activeRightTab === 'activity'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Recent
+              </button>
             </div>
-            {upcomingBookedSlots.length === 0 ? (
-              <div className="px-5 py-6 text-xs text-slate-500">
-                No confirmed interview slots booked yet. Qualified candidates can reserve available slots in the Candidate Portal.
+          </div>
+
+          {activeRightTab === 'interviews' ? (
+            upcomingBookedSlots.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center py-10 text-center">
+                <Calendar className="w-7 h-7 text-slate-300 mb-2.5" />
+                <p className="text-sm font-medium text-slate-700">No upcoming interviews</p>
+                <p className="text-xs text-slate-400 mt-1 max-w-xs">
+                  Confirmed interview slots booked by candidates will appear here automatically.
+                </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-100 mt-1 flex-1">
                 {upcomingBookedSlots.map((slot) => {
-                  const activeBooking = slot.bookings.find((b) => b.status === 'CONFIRMED' || b.status === 'COMPLETED');
-                  const cand = activeBooking ? candidates.find((c) => c.id === activeBooking.candidate_id) : undefined;
+                  const activeBooking = slot.bookings.find(
+                    (b) => b.status === 'CONFIRMED' || b.status === 'COMPLETED'
+                  );
+                  const cand = activeBooking
+                    ? candidates.find((c) => c.id === activeBooking.candidate_id)
+                    : undefined;
+                  const meta = cand ? STATUS_META[cand.status] : null;
+
                   return (
                     <button
                       key={slot.id}
                       type="button"
                       onClick={() => cand && onSelectCandidate(cand)}
-                      className="w-full px-5 py-3.5 text-left hover:bg-slate-50 transition-colors cursor-pointer"
+                      className="group w-full py-3.5 px-3 -mx-3 flex items-center justify-between gap-4 text-left rounded-xl hover:bg-slate-50/80 transition-colors cursor-pointer"
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-slate-900 truncate">
-                          {activeBooking?.candidate_name || `${slot.booked_count}/${slot.capacity} Booked`}
-                        </span>
-                        <span className="font-mono tabular-nums text-xs font-medium text-teal-700 shrink-0">
+                      <div className="min-w-0">
+                        <div className="text-sm font-medium text-slate-900 group-hover:text-teal-800 transition-colors truncate">
+                          {activeBooking?.candidate_name ||
+                            `${slot.booked_count}/${slot.capacity} Booked`}
+                        </div>
+                        <div className="text-xs text-slate-500 mt-0.5 truncate">
+                          {cand?.position || slot.department} · {slot.mode} ·{' '}
+                          {slot.interviewer_name}
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0 flex flex-col items-end gap-1">
+                        {meta && (
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${STAGE_TONE_STYLES[meta.tone]}`}
+                          >
+                            {meta.label}
+                          </span>
+                        )}
+                        <span className="font-mono tabular-nums text-[11px] text-slate-500 whitespace-nowrap">
                           {slot.date} · {slot.start_time}
                         </span>
-                      </div>
-                      <div className="text-xs text-slate-500 mt-0.5 truncate">
-                        {slot.mode} · {slot.interviewer_name}
-                        {cand ? ` · ${STATUS_META[cand.status].label}` : ''}
                       </div>
                     </button>
                   );
                 })}
               </div>
-            )}
-          </section>
-        </div>
+            )
+          ) : (
+            <div className="divide-y divide-slate-100 mt-1 flex-1">
+              {recentCandidates.map((c) => {
+                const meta = STATUS_META[c.status];
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => onSelectCandidate(c)}
+                    className="group w-full py-3.5 px-3 -mx-3 flex items-center justify-between gap-4 text-left rounded-xl hover:bg-slate-50/80 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-slate-900 group-hover:text-teal-800 transition-colors truncate">
+                        {c.full_name}
+                      </div>
+                      <div className="text-xs text-slate-500 mt-0.5 truncate">
+                        {c.position} · {c.department}
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0 flex flex-col items-end gap-1">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap ${STAGE_TONE_STYLES[meta.tone]}`}
+                      >
+                        {meta.label}
+                      </span>
+                      <span className="font-mono tabular-nums text-[11px] text-slate-400 whitespace-nowrap">
+                        {formatTimestamp(c.updated_at || c.created_at)}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );
