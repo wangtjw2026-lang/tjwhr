@@ -223,11 +223,24 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   const [whatsAppPopoverOpen, setWhatsAppPopoverOpen] = useState(false);
 
   const prevCandidateIdRef = useRef<number>(candidate.id);
+  const isDiscDirtyRef = useRef<boolean>(false);
+  const prevServerDiscRef = useRef<string>(candidate.disc_profile || '');
+  const isDiscCheckDirtyRef = useRef<boolean>(false);
+  const prevServerDiscCompletedRef = useRef<boolean>(
+    Boolean(candidate.disc_submitted || getDoc(candidate, 'DISC')?.completed)
+  );
 
   // Only reset editable form fields when switching to a different candidate ID (never on parent re-renders or refreshes)
   useEffect(() => {
     if (prevCandidateIdRef.current === candidate.id) return;
     prevCandidateIdRef.current = candidate.id;
+
+    isDiscDirtyRef.current = false;
+    prevServerDiscRef.current = candidate.disc_profile || '';
+    isDiscCheckDirtyRef.current = false;
+    prevServerDiscCompletedRef.current = Boolean(
+      candidate.disc_submitted || getDoc(candidate, 'DISC')?.completed
+    );
 
     setScreeningRemarks(candidate.screening_remarks || '');
     setDiscProfile(candidate.disc_profile || '');
@@ -253,6 +266,36 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candidate.id]);
+
+  // Auto-populate newly submitted candidate DISC result & checklist completion on refresh
+  // ONLY when HR is not actively typing or overriding the field
+  useEffect(() => {
+    if (prevCandidateIdRef.current !== candidate.id) return;
+
+    const serverDisc = candidate.disc_profile || '';
+    if (serverDisc !== prevServerDiscRef.current) {
+      prevServerDiscRef.current = serverDisc;
+      if (!isDiscDirtyRef.current) {
+        setDiscProfile(serverDisc);
+      }
+    }
+
+    const serverDiscCompleted = Boolean(
+      candidate.disc_submitted || getDoc(candidate, 'DISC')?.completed
+    );
+    if (serverDiscCompleted !== prevServerDiscCompletedRef.current) {
+      prevServerDiscCompletedRef.current = serverDiscCompleted;
+      if (!isDiscCheckDirtyRef.current) {
+        setDocFlags((prev) => ({
+          ...prev,
+          DISC: {
+            ...prev.DISC,
+            completed: serverDiscCompleted,
+          },
+        }));
+      }
+    }
+  }, [candidate.id, candidate.disc_profile, candidate.disc_submitted, candidate.documents]);
 
   const normalizedWhatsAppPhone = normalizeMalaysiaMobile(candidate.phone);
   const whatsAppDisabledReason = normalizedWhatsAppPhone
@@ -419,7 +462,14 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
       }));
       const trimmedDisc = discProfile.trim();
       const updated = await updateCandidateDocsChecklist(candidate.id, payload, trimmedDisc);
-      setDiscProfile(updated.disc_profile ?? trimmedDisc);
+      const savedDisc = updated.disc_profile ?? trimmedDisc;
+      isDiscDirtyRef.current = false;
+      prevServerDiscRef.current = savedDisc;
+      isDiscCheckDirtyRef.current = false;
+      prevServerDiscCompletedRef.current = Boolean(
+        updated.disc_submitted || getDoc(updated, 'DISC')?.completed
+      );
+      setDiscProfile(savedDisc);
       setDocFlags(buildDocFlags(updated));
       await onUpdated(updated);
       const confirmation = updated.disc_profile
@@ -1519,12 +1569,15 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                                   type="checkbox"
                                   checked={flag.completed}
                                   disabled={!isAdmin || flag.not_applicable}
-                                  onChange={(e) =>
+                                  onChange={(e) => {
+                                    if (item.type === 'DISC') {
+                                      isDiscCheckDirtyRef.current = true;
+                                    }
                                     setDocFlags((prev) => ({
                                       ...prev,
                                       [item.type]: { ...prev[item.type], completed: e.target.checked },
-                                    }))
-                                  }
+                                    }));
+                                  }}
                                   className="h-4 w-4 accent-[#0F766E] disabled:opacity-60"
                                 />
                               )}
@@ -1794,6 +1847,7 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                         autoComplete="off"
                         value={discProfile}
                         onChange={(e) => {
+                          isDiscDirtyRef.current = true;
                           setDiscProfile(e.target.value);
                           if (checklistSavedMsg) setChecklistSavedMsg('');
                         }}

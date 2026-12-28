@@ -6,6 +6,9 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCheck,
   Clock,
   Copy,
   ExternalLink,
@@ -23,10 +26,18 @@ import {
   getProtectedFileUrl,
   portalBookInterviewSlot,
   portalRespondToOffer,
+  portalSubmitDiscAssessment,
   portalUpdateFormSubmissions,
   portalUploadDocument,
 } from '../lib/apiService';
 import { formatMYR, getDoc } from '../lib/atsHelpers';
+import {
+  calculateDiscAssessment,
+  DISC_QUESTIONS,
+  DISC_TRAIT_META,
+  type DiscAssessmentResult,
+  type DiscTrait,
+} from '../lib/discAssessment';
 import {
   CandidateRecord,
   DocType,
@@ -105,6 +116,13 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
 
   const [offerNote, setOfferNote] = useState('');
 
+  // Built-in Interactive DISC Assessment state
+  const [discTestOpen, setDiscTestOpen] = useState(false);
+  const [discStepIndex, setDiscStepIndex] = useState(0);
+  const [discAnswers, setDiscAnswers] = useState<Record<number, DiscTrait>>({});
+  const [submittingDisc, setSubmittingDisc] = useState(false);
+  const [lastDiscResult, setLastDiscResult] = useState<DiscAssessmentResult | null>(null);
+
   useEffect(() => {
     if (!isStandalone || typeof document === 'undefined') return;
     const prevTitle = document.title;
@@ -152,6 +170,10 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
   };
 
   useEffect(() => {
+    setDiscTestOpen(false);
+    setDiscStepIndex(0);
+    setDiscAnswers({});
+    setLastDiscResult(null);
     void loadPortal(selectedToken);
   }, [selectedToken]);
 
@@ -212,6 +234,47 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
       setError(err instanceof Error ? err.message : `Failed to save ${label} status.`);
     } finally {
       setSavingFormKey(null);
+    }
+  };
+
+  const answeredDiscCount = DISC_QUESTIONS.filter((q) => Boolean(discAnswers[q.id])).length;
+  const allDiscAnswered = answeredDiscCount === DISC_QUESTIONS.length;
+
+  const handleSelectDiscAnswer = (questionId: number, trait: DiscTrait) => {
+    setDiscAnswers((prev) => ({ ...prev, [questionId]: trait }));
+    if (error) setError('');
+  };
+
+  const handleSubmitDiscTest = async () => {
+    if (!selectedToken || !canInteract) return;
+    if (!allDiscAnswered) {
+      const firstUnansweredIdx = DISC_QUESTIONS.findIndex((q) => !discAnswers[q.id]);
+      if (firstUnansweredIdx >= 0) {
+        setDiscStepIndex(firstUnansweredIdx);
+      }
+      setError('Please answer all 12 DISC assessment questions before submitting.');
+      return;
+    }
+
+    setSubmittingDisc(true);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const calculated = calculateDiscAssessment(discAnswers);
+      const data = await portalSubmitDiscAssessment(selectedToken, discAnswers);
+      setPortalCandidate(data.candidate);
+      setAvailableSlots(data.availableSlots);
+      setLastDiscResult(calculated);
+      setDiscTestOpen(false);
+      await onRefreshWorkspace?.();
+      const recordedSummary = data.candidate.disc_profile || calculated.summary;
+      notify(
+        `DISC Assessment completed! Your profile (${recordedSummary}) has been saved and marked as completed.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to submit DISC assessment.');
+    } finally {
+      setSubmittingDisc(false);
     }
   };
 
@@ -480,7 +543,7 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
                     </div>
 
                     {/* 2. DISC Assessment */}
-                    <div className="px-4 py-3.5 space-y-2.5">
+                    <div className="px-4 py-3.5 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
@@ -494,25 +557,227 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
                             )}
                           </div>
                           <div className="text-[11px] text-[#64748B] mt-0.5">
-                            Mandatory · Complete the online DISC Personality Assessment.
+                            Mandatory · Complete the 12-question DISC Personality Assessment directly below (approx. 2 minutes).
                           </div>
                         </div>
 
-                        <a
-                          href={discUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#115E59] transition-colors whitespace-nowrap shrink-0"
-                        >
-                          Start DISC Assessment ↗
-                        </a>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {canInteract && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setError('');
+                                if (!discTestOpen) {
+                                  setDiscStepIndex(0);
+                                }
+                                setDiscTestOpen((prev) => !prev);
+                              }}
+                              className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#115E59] transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                              <ClipboardCheck className="h-3.5 w-3.5" />
+                              {discTestOpen
+                                ? 'Hide DISC Test'
+                                : discSubmitted && portalCandidate.disc_profile
+                                  ? 'Retake DISC Test'
+                                  : 'Start DISC Test'}
+                            </button>
+                          )}
+                          {discUrl && (
+                            <a
+                              href={discUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap"
+                            >
+                              External Form ↗
+                            </a>
+                          )}
+                        </div>
                       </div>
+
+                      {/* Recorded DISC Profile Summary */}
+                      {portalCandidate.disc_profile && (
+                        <div className="rounded-md border border-[#99F6E4] bg-[#F0FDFA] px-3.5 py-2.5 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
+                              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                              <span>Calculated DISC Profile:</span>
+                              <span className="font-bold text-[#0F172A]">{portalCandidate.disc_profile}</span>
+                            </div>
+                            <span className="text-[11px] font-medium text-[#0F766E]">
+                              Saved to your recruitment record
+                            </span>
+                          </div>
+                          {lastDiscResult && (
+                            <div className="space-y-1.5 pt-1 border-t border-[#CCFBF1]">
+                              <p className="text-[11px] text-[#334155] leading-relaxed">
+                                {lastDiscResult.strengths}
+                              </p>
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+                                {(['D', 'I', 'S', 'C'] as DiscTrait[]).map((trait) => (
+                                  <div
+                                    key={trait}
+                                    className="rounded border border-[#CCFBF1] bg-white px-2.5 py-1.5 text-[11px]"
+                                  >
+                                    <div className="font-semibold text-[#0F172A]">
+                                      {DISC_TRAIT_META[trait].shortLabel}
+                                    </div>
+                                    <div className="font-mono text-xs font-bold text-[#0F766E]">
+                                      {lastDiscResult.percentages[trait]}%
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Interactive Built-In DISC Assessment Panel */}
+                      {discTestOpen && canInteract && (() => {
+                        const currentQ = DISC_QUESTIONS[discStepIndex] || DISC_QUESTIONS[0];
+                        const selectedChoice = discAnswers[currentQ.id];
+                        const progressPct = Math.round((answeredDiscCount / DISC_QUESTIONS.length) * 100);
+
+                        return (
+                          <div className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] p-4 space-y-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+                              <div>
+                                <div className="text-xs font-bold text-[#0F172A]">
+                                  DISC Workplace Personality Assessment
+                                </div>
+                                <div className="text-[11px] text-[#64748B]">
+                                  Choose the statement that best describes how you naturally work.
+                                </div>
+                              </div>
+                              <div className="text-[11px] font-mono font-semibold text-[#0F766E]">
+                                {answeredDiscCount} / {DISC_QUESTIONS.length} answered ({progressPct}%)
+                              </div>
+                            </div>
+
+                            {/* Progress Bar */}
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
+                              <div
+                                className="h-full rounded-full bg-[#0F766E] transition-all duration-200"
+                                style={{ width: `${progressPct}%` }}
+                              />
+                            </div>
+
+                            {/* Step Dots */}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {DISC_QUESTIONS.map((q, idx) => {
+                                const answered = Boolean(discAnswers[q.id]);
+                                const isCurrent = idx === discStepIndex;
+                                return (
+                                  <button
+                                    key={q.id}
+                                    type="button"
+                                    onClick={() => setDiscStepIndex(idx)}
+                                    className={`h-6 w-6 rounded text-[11px] font-mono font-semibold transition-colors cursor-pointer ${
+                                      isCurrent
+                                        ? 'bg-[#0F172A] text-white'
+                                        : answered
+                                          ? 'bg-[#0F766E]/15 text-[#0F766E] border border-[#0F766E]/30'
+                                          : 'bg-white text-[#64748B] border border-[#CBD5E1] hover:bg-[#F1F5F9]'
+                                    }`}
+                                    title={`Question ${q.id}`}
+                                  >
+                                    {q.id}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            {/* Current Question */}
+                            <div className="space-y-2.5">
+                              <div className="text-xs font-semibold text-[#0F172A]">
+                                Question {currentQ.id} of {DISC_QUESTIONS.length}: {currentQ.prompt}
+                              </div>
+                              <div className="grid grid-cols-1 gap-2">
+                                {currentQ.options.map((opt) => {
+                                  const active = selectedChoice === opt.trait;
+                                  return (
+                                    <button
+                                      key={opt.trait}
+                                      type="button"
+                                      onClick={() => handleSelectDiscAnswer(currentQ.id, opt.trait)}
+                                      className={`flex items-start gap-2.5 rounded-md border px-3.5 py-2.5 text-left text-xs transition-colors cursor-pointer ${
+                                        active
+                                          ? 'border-[#0F766E] bg-[#F0FDFA] text-[#0F172A] font-medium ring-1 ring-[#0F766E]'
+                                          : 'border-[#E2E8F0] bg-white text-[#334155] hover:border-[#94A3B8] hover:bg-[#FAFBFC]'
+                                      }`}
+                                    >
+                                      <span
+                                        className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${
+                                          active
+                                            ? 'border-[#0F766E] bg-[#0F766E] text-white'
+                                            : 'border-[#CBD5E1] bg-white'
+                                        }`}
+                                      >
+                                        {active && <Check className="h-2.5 w-2.5" />}
+                                      </span>
+                                      <span className="leading-relaxed">{opt.text}</span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* Navigation & Submit */}
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3">
+                              <button
+                                type="button"
+                                disabled={discStepIndex === 0 || submittingDisc}
+                                onClick={() => setDiscStepIndex((prev) => Math.max(0, prev - 1))}
+                                className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#334155] hover:bg-[#F8FAFC] disabled:opacity-40 cursor-pointer"
+                              >
+                                <ChevronLeft className="h-3.5 w-3.5" />
+                                Previous
+                              </button>
+
+                              <div className="flex items-center gap-2">
+                                {discStepIndex < DISC_QUESTIONS.length - 1 && (
+                                  <button
+                                    type="button"
+                                    disabled={submittingDisc}
+                                    onClick={() =>
+                                      setDiscStepIndex((prev) =>
+                                        Math.min(DISC_QUESTIONS.length - 1, prev + 1)
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-md border border-[#0F766E] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#0F766E] hover:bg-[#F0FDFA] disabled:opacity-40 cursor-pointer"
+                                  >
+                                    Next
+                                    <ChevronRight className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+
+                                {(discStepIndex === DISC_QUESTIONS.length - 1 || allDiscAnswered) && (
+                                  <button
+                                    type="button"
+                                    disabled={!allDiscAnswered || submittingDisc}
+                                    onClick={() => void handleSubmitDiscTest()}
+                                    className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {submittingDisc ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                      <CheckCircle2 className="h-3.5 w-3.5" />
+                                    )}
+                                    {submittingDisc ? 'Calculating & Saving...' : 'Submit DISC Assessment'}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })()}
 
                       <label className="flex items-center gap-2.5 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#0F172A] cursor-pointer select-none">
                         <input
                           type="checkbox"
                           checked={discSubmitted}
-                          disabled={!canInteract || savingFormKey === 'disc_submitted'}
+                          disabled={!canInteract || savingFormKey === 'disc_submitted' || submittingDisc}
                           onChange={(e) =>
                             void handleToggleFormSubmitted(
                               'disc_submitted',

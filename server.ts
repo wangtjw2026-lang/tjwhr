@@ -21,6 +21,13 @@ import {
   initializeDatabase,
   UPLOADS_ROOT,
 } from './src/db/database.ts';
+import {
+  calculateDiscAssessment,
+  DISC_QUESTIONS,
+  isValidDiscTrait,
+  sanitizeDiscProfile,
+  type DiscTrait,
+} from './src/lib/discAssessment.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -4919,7 +4926,7 @@ async function startServer() {
       // 2. Stage 6-7 Document Checklist & Verification
       else if (actionType === 'docs_verification') {
         const docsUpdates = Array.isArray(body.documents) ? body.documents : [];
-        const discProfile = String(body.disc_profile ?? existing.disc_profile ?? '').trim();
+        const discProfile = sanitizeDiscProfile(body.disc_profile ?? existing.disc_profile ?? '');
 
         const updateDocStmt = db.prepare(`
           UPDATE candidate_documents
@@ -6207,14 +6214,28 @@ async function startServer() {
           : Number(row.application_form_submitted || 0);
         const nextDisc = hasDisc ? (req.body.disc_submitted ? 1 : 0) : Number(row.disc_submitted || 0);
         const nextVakad = hasVakad ? (req.body.vakad_submitted ? 1 : 0) : Number(row.vakad_submitted || 0);
+        const suppliedDiscProfile =
+          hasDisc && nextDisc === 1 && typeof req.body?.disc_profile === 'string'
+            ? sanitizeDiscProfile(req.body.disc_profile)
+            : '';
 
-        await db
-          .prepare(`
-            UPDATE candidates
-            SET application_form_submitted = ?, disc_submitted = ?, vakad_submitted = ?, updated_at = datetime('now')
-            WHERE id = ?
-          `)
-          .run(nextAppForm, nextDisc, nextVakad, candidateId);
+        if (suppliedDiscProfile) {
+          await db
+            .prepare(`
+              UPDATE candidates
+              SET application_form_submitted = ?, disc_submitted = ?, vakad_submitted = ?, disc_profile = ?, updated_at = datetime('now')
+              WHERE id = ?
+            `)
+            .run(nextAppForm, nextDisc, nextVakad, suppliedDiscProfile, candidateId);
+        } else {
+          await db
+            .prepare(`
+              UPDATE candidates
+              SET application_form_submitted = ?, disc_submitted = ?, vakad_submitted = ?, updated_at = datetime('now')
+              WHERE id = ?
+            `)
+            .run(nextAppForm, nextDisc, nextVakad, candidateId);
+        }
 
         if (hasAppForm) {
           await db
@@ -6256,7 +6277,13 @@ async function startServer() {
 
         const changedParts: string[] = [];
         if (hasAppForm) changedParts.push(`Application Form: ${nextAppForm ? 'Submitted' : 'Pending'}`);
-        if (hasDisc) changedParts.push(`DISC Assessment: ${nextDisc ? 'Completed' : 'Pending'}`);
+        if (hasDisc) {
+          changedParts.push(
+            `DISC Assessment: ${nextDisc ? 'Completed' : 'Pending'}${
+              suppliedDiscProfile ? ` (${suppliedDiscProfile})` : ''
+            }`
+          );
+        }
         if (hasVakad) changedParts.push(`VAKAD Assessment: ${nextVakad ? 'Completed' : 'Pending'}`);
 
         await logAudit({
@@ -6267,6 +6294,69 @@ async function startServer() {
           actionTaken: 'CONFIRM_ONLINE_FORMS',
           targetEntity: `${row.full_name} (${row.candidate_code})`,
           details: `Candidate ${row.full_name} updated online form completion via self-service portal (${changedParts.join(', ')}).`,
+        });
+      }
+      // Action A3: Built-in Candidate Portal DISC Assessment Submission (auto-calculates & saves DISC profile + marks DISC completed)
+      else if (action === 'submit_disc_test') {
+        const rawAnswers = req.body?.answers;
+        if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) {
+          res.status(400).json({ error: 'Please answer all DISC assessment questions before submitting.' });
+          return;
+        }
+
+        const validatedAnswers: Record<number, DiscTrait> = {};
+        for (const question of DISC_QUESTIONS) {
+          const val = (rawAnswers as Record<string, unknown>)[String(question.id)];
+          if (!isValidDiscTrait(val)) {
+            res.status(400).json({
+              error: `Please complete Question ${question.id} of the DISC assessment before submitting.`,
+            });
+            return;
+          }
+          validatedAnswers[question.id] = val;
+        }
+
+        const discResult = calculateDiscAssessment(validatedAnswers);
+        const safeSummary = sanitizeDiscProfile(discResult.summary);
+
+        await ensureCandidateDocumentRows(candidateId);
+
+        await db
+          .prepare(`
+            UPDATE candidates
+            SET disc_profile = ?, disc_submitted = 1, updated_at = datetime('now')
+            WHERE id = ?
+          `)
+          .run(safeSummary, candidateId);
+
+        await db
+          .prepare(`
+            UPDATE candidate_documents
+            SET completed = 1, not_applicable = 0, uploaded_at = datetime('now')
+            WHERE candidate_id = ? AND doc_type = 'DISC'
+          `)
+          .run(candidateId);
+
+        const missing = await getMissingDocsForCandidate(candidateId);
+        const currentStage = Number(row.stage);
+        const nextStage = currentStage < 7 ? (missing.length === 0 ? 7 : Math.max(currentStage, 6)) : currentStage;
+        const nextStatus =
+          currentStage <= 7 ? (missing.length === 0 ? 'docs_under_review' : 'shortlisted_docs') : String(row.status);
+
+        await db
+          .prepare(`UPDATE candidates SET stage = ?, status = ?, updated_at = datetime('now') WHERE id = ?`)
+          .run(nextStage, nextStatus, candidateId);
+
+        const scoreBreakdown = `D:${discResult.percentages.D}% I:${discResult.percentages.I}% S:${discResult.percentages.S}% C:${discResult.percentages.C}%`;
+
+        await logAudit({
+          req,
+          actorName: `${row.full_name} (${row.email})`,
+          actorRole: 'candidate_portal',
+          pageVisited: 'Candidate Self-Service Portal',
+          actionTaken: 'SUBMIT_DISC_ASSESSMENT',
+          targetEntity: `${row.full_name} (${row.candidate_code})`,
+          details: `Candidate ${row.full_name} completed the DISC assessment via self-service portal. Calculated profile: "${safeSummary}" (${scoreBreakdown}). DISC checklist item automatically marked completed.`,
         });
       }
       // Action B: Atomic Self-Service Interview Slot Booking

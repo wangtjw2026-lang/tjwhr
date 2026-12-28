@@ -817,6 +817,7 @@ export async function portalUpdateFormSubmissions(
     application_form_submitted?: boolean;
     disc_submitted?: boolean;
     vakad_submitted?: boolean;
+    disc_profile?: string;
   }
 ): Promise<{ candidate: CandidateRecord; availableSlots: InterviewSlot[] }> {
   return apiFetch(
@@ -826,6 +827,23 @@ export async function portalUpdateFormSubmissions(
       body: JSON.stringify({
         action: 'confirm_forms',
         ...payload,
+      }),
+    },
+    false
+  );
+}
+
+export async function portalSubmitDiscAssessment(
+  portalToken: string,
+  answers: Record<number, 'D' | 'I' | 'S' | 'C'>
+): Promise<{ candidate: CandidateRecord; availableSlots: InterviewSlot[] }> {
+  return apiFetch(
+    `/api/portal/${encodeURIComponent(portalToken)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'submit_disc_test',
+        answers,
       }),
     },
     false
