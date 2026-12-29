@@ -601,6 +601,9 @@ async function ensureCandidatesFormSubmissionColumns(): Promise<void> {
     await db.exec(`ALTER TABLE candidates ADD COLUMN vakad_submitted INTEGER NOT NULL DEFAULT 0`);
     addedAny = true;
   }
+  if (!colNames.has('vakad_result')) {
+    await db.exec(`ALTER TABLE candidates ADD COLUMN vakad_result TEXT NOT NULL DEFAULT ''`);
+  }
 
   if (addedAny) {
     // Backfill submission flags from existing candidate_documents rows
@@ -684,6 +687,7 @@ export function initializeDatabase(): Promise<void> {
         screening_decision TEXT NOT NULL DEFAULT 'pending',
         screening_remarks TEXT NOT NULL DEFAULT '',
         disc_profile TEXT NOT NULL DEFAULT '',
+        vakad_result TEXT NOT NULL DEFAULT '',
         application_form_submitted INTEGER NOT NULL DEFAULT 0,
         disc_submitted INTEGER NOT NULL DEFAULT 0,
         vakad_submitted INTEGER NOT NULL DEFAULT 0,

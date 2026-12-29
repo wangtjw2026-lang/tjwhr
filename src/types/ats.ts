@@ -252,6 +252,7 @@ export interface CandidateRecord {
   screening_decision: ScreeningDecision;
   screening_remarks: string;
   disc_profile: string;
+  vakad_result: string;
   application_form_submitted: boolean;
   disc_submitted: boolean;
   vakad_submitted: boolean;

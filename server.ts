@@ -28,6 +28,13 @@ import {
   sanitizeDiscProfile,
   type DiscTrait,
 } from './src/lib/discAssessment.ts';
+import {
+  calculateVakadAssessment,
+  isValidVakadModality,
+  sanitizeVakadResult,
+  VAKAD_QUESTIONS,
+  type VakadModality,
+} from './src/lib/vakadAssessment.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2507,6 +2514,8 @@ function buildHydratedCandidate(
 
   return {
     ...row,
+    disc_profile: String(row.disc_profile || ''),
+    vakad_result: String(row.vakad_result || ''),
     application_form_submitted: applicationFormSubmitted,
     disc_submitted: discSubmitted,
     vakad_submitted: vakadSubmitted,
@@ -4927,6 +4936,7 @@ async function startServer() {
       else if (actionType === 'docs_verification') {
         const docsUpdates = Array.isArray(body.documents) ? body.documents : [];
         const discProfile = sanitizeDiscProfile(body.disc_profile ?? existing.disc_profile ?? '');
+        const vakadResult = sanitizeVakadResult(body.vakad_result ?? existing.vakad_result ?? '');
 
         const updateDocStmt = db.prepare(`
           UPDATE candidate_documents
@@ -4970,10 +4980,10 @@ async function startServer() {
         await db
           .prepare(`
             UPDATE candidates
-            SET stage = ?, status = ?, disc_profile = ?, updated_at = datetime('now')
+            SET stage = ?, status = ?, disc_profile = ?, vakad_result = ?, updated_at = datetime('now')
             WHERE id = ?
           `)
-          .run(nextStage, nextStatus, discProfile, id);
+          .run(nextStage, nextStatus, discProfile, vakadResult, id);
 
         await logAudit({
           req,
@@ -4981,7 +4991,7 @@ async function startServer() {
           pageVisited: 'Candidate Detail Drawer',
           actionTaken: 'VERIFY_DOCUMENT',
           targetEntity: `${existing.full_name} (${existing.candidate_code})`,
-          details: `Verified online forms & academic documents for ${existing.full_name} (Remaining missing: ${missing.length}${discProfile ? `, DISC: ${discProfile}` : ''}).`,
+          details: `Verified online forms & academic documents for ${existing.full_name} (Remaining missing: ${missing.length}${discProfile ? `, DISC: ${discProfile}` : ''}${vakadResult ? `, VAKAD: ${vakadResult}` : ''}).`,
         });
       }
       // 3. Stage 8 -> 9 Qualification Decision + Auto Interview Invite
@@ -6198,7 +6208,7 @@ async function startServer() {
       else if (action === 'confirm_forms') {
         const hasAppForm = typeof req.body?.application_form_submitted === 'boolean';
         const hasDisc = typeof req.body?.disc_submitted === 'boolean';
-        const hasVakad = typeof req.body?.vakad_submitted === 'boolean' && Boolean(getVakadFormUrl());
+        const hasVakad = typeof req.body?.vakad_submitted === 'boolean';
 
         if (!hasAppForm && !hasDisc && !hasVakad) {
           res.status(400).json({ error: 'No valid online form submission flag provided.' });
@@ -6218,24 +6228,21 @@ async function startServer() {
           hasDisc && nextDisc === 1 && typeof req.body?.disc_profile === 'string'
             ? sanitizeDiscProfile(req.body.disc_profile)
             : '';
+        const suppliedVakadResult =
+          hasVakad && nextVakad === 1 && typeof req.body?.vakad_result === 'string'
+            ? sanitizeVakadResult(req.body.vakad_result)
+            : '';
 
-        if (suppliedDiscProfile) {
-          await db
-            .prepare(`
-              UPDATE candidates
-              SET application_form_submitted = ?, disc_submitted = ?, vakad_submitted = ?, disc_profile = ?, updated_at = datetime('now')
-              WHERE id = ?
-            `)
-            .run(nextAppForm, nextDisc, nextVakad, suppliedDiscProfile, candidateId);
-        } else {
-          await db
-            .prepare(`
-              UPDATE candidates
-              SET application_form_submitted = ?, disc_submitted = ?, vakad_submitted = ?, updated_at = datetime('now')
-              WHERE id = ?
-            `)
-            .run(nextAppForm, nextDisc, nextVakad, candidateId);
-        }
+        const nextDiscProfile = suppliedDiscProfile || String(row.disc_profile || '');
+        const nextVakadResult = suppliedVakadResult || String(row.vakad_result || '');
+
+        await db
+          .prepare(`
+            UPDATE candidates
+            SET application_form_submitted = ?, disc_submitted = ?, vakad_submitted = ?, disc_profile = ?, vakad_result = ?, updated_at = datetime('now')
+            WHERE id = ?
+          `)
+          .run(nextAppForm, nextDisc, nextVakad, nextDiscProfile, nextVakadResult, candidateId);
 
         if (hasAppForm) {
           await db
@@ -6284,7 +6291,13 @@ async function startServer() {
             }`
           );
         }
-        if (hasVakad) changedParts.push(`VAKAD Assessment: ${nextVakad ? 'Completed' : 'Pending'}`);
+        if (hasVakad) {
+          changedParts.push(
+            `VAKAD Assessment: ${nextVakad ? 'Completed' : 'Pending'}${
+              suppliedVakadResult ? ` (${suppliedVakadResult})` : ''
+            }`
+          );
+        }
 
         await logAudit({
           req,
@@ -6357,6 +6370,69 @@ async function startServer() {
           actionTaken: 'SUBMIT_DISC_ASSESSMENT',
           targetEntity: `${row.full_name} (${row.candidate_code})`,
           details: `Candidate ${row.full_name} completed the DISC assessment via self-service portal. Calculated profile: "${safeSummary}" (${scoreBreakdown}). DISC checklist item automatically marked completed.`,
+        });
+      }
+      // Action A4: Built-in Candidate Portal VAKAD Assessment Submission (auto-calculates & saves VAKAD result + marks VAKAD completed)
+      else if (action === 'submit_vakad_test') {
+        const rawAnswers = req.body?.answers;
+        if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) {
+          res.status(400).json({ error: 'Please answer all VAKAD assessment questions before submitting.' });
+          return;
+        }
+
+        const validatedAnswers: Record<number, VakadModality> = {};
+        for (const question of VAKAD_QUESTIONS) {
+          const val = (rawAnswers as Record<string, unknown>)[String(question.id)];
+          if (!isValidVakadModality(val)) {
+            res.status(400).json({
+              error: `Please complete Question ${question.id} of the VAKAD assessment before submitting.`,
+            });
+            return;
+          }
+          validatedAnswers[question.id] = val;
+        }
+
+        const vakadAssessment = calculateVakadAssessment(validatedAnswers);
+        const safeSummary = sanitizeVakadResult(vakadAssessment.summary);
+
+        await ensureCandidateDocumentRows(candidateId);
+
+        await db
+          .prepare(`
+            UPDATE candidates
+            SET vakad_result = ?, vakad_submitted = 1, updated_at = datetime('now')
+            WHERE id = ?
+          `)
+          .run(safeSummary, candidateId);
+
+        await db
+          .prepare(`
+            UPDATE candidate_documents
+            SET completed = 1, not_applicable = 0, uploaded_at = datetime('now')
+            WHERE candidate_id = ? AND doc_type = 'VAKAD'
+          `)
+          .run(candidateId);
+
+        const missing = await getMissingDocsForCandidate(candidateId);
+        const currentStage = Number(row.stage);
+        const nextStage = currentStage < 7 ? (missing.length === 0 ? 7 : Math.max(currentStage, 6)) : currentStage;
+        const nextStatus =
+          currentStage <= 7 ? (missing.length === 0 ? 'docs_under_review' : 'shortlisted_docs') : String(row.status);
+
+        await db
+          .prepare(`UPDATE candidates SET stage = ?, status = ?, updated_at = datetime('now') WHERE id = ?`)
+          .run(nextStage, nextStatus, candidateId);
+
+        const scoreBreakdown = `V:${vakadAssessment.percentages.V}% A:${vakadAssessment.percentages.A}% K:${vakadAssessment.percentages.K}% Ad:${vakadAssessment.percentages.Ad}%`;
+
+        await logAudit({
+          req,
+          actorName: `${row.full_name} (${row.email})`,
+          actorRole: 'candidate_portal',
+          pageVisited: 'Candidate Self-Service Portal',
+          actionTaken: 'SUBMIT_VAKAD_ASSESSMENT',
+          targetEntity: `${row.full_name} (${row.candidate_code})`,
+          details: `Candidate ${row.full_name} completed the VAKAD assessment via self-service portal. Calculated profile: "${safeSummary}" (${scoreBreakdown}). VAKAD checklist item automatically marked completed.`,
         });
       }
       // Action B: Atomic Self-Service Interview Slot Booking

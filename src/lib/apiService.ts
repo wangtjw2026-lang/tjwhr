@@ -557,7 +557,8 @@ export async function submitScreeningDecision(
 export async function updateCandidateDocsChecklist(
   candidateId: number,
   documents: Array<{ doc_type: DocType; completed: boolean; verified: boolean; not_applicable: boolean }>,
-  disc_profile: string
+  disc_profile: string,
+  vakad_result = ''
 ): Promise<CandidateRecord> {
   const data = await apiFetch<{ candidate: CandidateRecord }>(`/api/candidates/${candidateId}`, {
     method: 'PATCH',
@@ -565,6 +566,7 @@ export async function updateCandidateDocsChecklist(
       actionType: 'docs_verification',
       documents,
       disc_profile,
+      vakad_result,
     }),
   });
   return data.candidate;
@@ -818,6 +820,7 @@ export async function portalUpdateFormSubmissions(
     disc_submitted?: boolean;
     vakad_submitted?: boolean;
     disc_profile?: string;
+    vakad_result?: string;
   }
 ): Promise<{ candidate: CandidateRecord; availableSlots: InterviewSlot[] }> {
   return apiFetch(
@@ -843,6 +846,23 @@ export async function portalSubmitDiscAssessment(
       method: 'POST',
       body: JSON.stringify({
         action: 'submit_disc_test',
+        answers,
+      }),
+    },
+    false
+  );
+}
+
+export async function portalSubmitVakadAssessment(
+  portalToken: string,
+  answers: Record<number, 'V' | 'A' | 'K' | 'Ad'>
+): Promise<{ candidate: CandidateRecord; availableSlots: InterviewSlot[] }> {
+  return apiFetch(
+    `/api/portal/${encodeURIComponent(portalToken)}`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'submit_vakad_test',
         answers,
       }),
     },
