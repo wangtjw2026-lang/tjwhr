@@ -2768,7 +2768,17 @@ async function hydrateCandidate(
   ]);
 
   const baseUrl = req ? getAppBaseUrl(req) : undefined;
-  return buildHydratedCandidate(row, docs, bookingRow, offerRow, recentEmails, role, baseUrl);
+  const hydrated = buildHydratedCandidate(row, docs, bookingRow, offerRow, recentEmails, role, baseUrl);
+
+  const rawDisc = sanitizeDiscProfile(row.disc_profile);
+  const rawVakad = sanitizeVakadResult(row.vakad_result);
+  if ((!rawDisc && hydrated.disc_profile) || (!rawVakad && hydrated.vakad_result)) {
+    await db
+      .prepare(`UPDATE candidates SET disc_profile = ?, vakad_result = ?, updated_at = datetime('now') WHERE id = ?`)
+      .run(hydrated.disc_profile || rawDisc, hydrated.vakad_result || rawVakad, candidateId);
+  }
+
+  return hydrated;
 }
 
 async function hydrateCandidatesBulk(
@@ -2827,9 +2837,11 @@ async function hydrateCandidatesBulk(
   }
 
   const baseUrl = req ? getAppBaseUrl(req) : undefined;
-  return rows.map((row) => {
+  const backfillUpdates: Array<{ id: number; disc: string; vakad: string }> = [];
+
+  const hydratedList = rows.map((row) => {
     const cid = Number(row.id);
-    return buildHydratedCandidate(
+    const hydrated = buildHydratedCandidate(
       row,
       docsByCand.get(cid) || [],
       bookingByCand.get(cid),
@@ -2838,7 +2850,28 @@ async function hydrateCandidatesBulk(
       role,
       baseUrl
     );
+    const rawDisc = sanitizeDiscProfile(row.disc_profile);
+    const rawVakad = sanitizeVakadResult(row.vakad_result);
+    if ((!rawDisc && hydrated.disc_profile) || (!rawVakad && hydrated.vakad_result)) {
+      backfillUpdates.push({
+        id: cid,
+        disc: hydrated.disc_profile || rawDisc,
+        vakad: hydrated.vakad_result || rawVakad,
+      });
+    }
+    return hydrated;
   });
+
+  if (backfillUpdates.length > 0) {
+    const updateStmt = db.prepare(
+      `UPDATE candidates SET disc_profile = ?, vakad_result = ?, updated_at = datetime('now') WHERE id = ?`
+    );
+    for (const item of backfillUpdates) {
+      await updateStmt.run(item.disc, item.vakad, item.id);
+    }
+  }
+
+  return hydratedList;
 }
 
 async function hydrateSlot(slot: Record<string, unknown>) {
@@ -5067,8 +5100,18 @@ async function startServer() {
       // 2. Stage 6-7 Document Checklist & Verification
       else if (actionType === 'docs_verification') {
         const docsUpdates = Array.isArray(body.documents) ? body.documents : [];
-        const discProfile = sanitizeDiscProfile(body.disc_profile ?? existing.disc_profile ?? '');
-        const vakadResult = sanitizeVakadResult(body.vakad_result ?? existing.vakad_result ?? '');
+        const hasDiscInput =
+          typeof body.disc_profile === 'string' || typeof body.discProfile === 'string';
+        const hasVakadInput =
+          typeof body.vakad_result === 'string' || typeof body.vakadResult === 'string';
+        const discProfile = hasDiscInput
+          ? sanitizeDiscProfile(body.disc_profile ?? body.discProfile ?? '')
+          : sanitizeDiscProfile(existing.disc_profile) ||
+            deriveDiscSummaryFromRaw(existing.disc_answers_json);
+        const vakadResult = hasVakadInput
+          ? sanitizeVakadResult(body.vakad_result ?? body.vakadResult ?? '')
+          : sanitizeVakadResult(existing.vakad_result) ||
+            deriveVakadSummaryFromRaw(existing.vakad_answers_json);
 
         const updateDocStmt = db.prepare(`
           UPDATE candidate_documents
@@ -6757,6 +6800,197 @@ async function startServer() {
       res.json({
         candidate: await hydrateCandidate(refreshed, 'CANDIDATE', req),
         availableSlots,
+      });
+    })
+  );
+
+  // ===========================================================================
+  // 5B. EXTERNAL ASSESSMENT WEBHOOK (POST /api/webhooks/assessment-result)
+  // ===========================================================================
+  app.post(
+    '/api/webhooks/assessment-result',
+    asyncHandler(async (req, res) => {
+      const expectedSecret = cleanEnvValue(process.env.ASSESSMENT_WEBHOOK_SECRET);
+      if (expectedSecret) {
+        const providedHeader = req.headers['x-webhook-secret'];
+        const providedSecret = Array.isArray(providedHeader)
+          ? String(providedHeader[0] || '').trim()
+          : String(providedHeader || '').trim();
+        const expectedDigest = crypto.createHash('sha256').update(expectedSecret).digest();
+        const providedDigest = crypto.createHash('sha256').update(providedSecret).digest();
+        if (!providedSecret || !crypto.timingSafeEqual(expectedDigest, providedDigest)) {
+          res.status(401).json({ error: 'Unauthorized: invalid or missing x-webhook-secret header.' });
+          return;
+        }
+      }
+
+      const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+      const rawType = String(body.type || '').trim().toLowerCase();
+      if (rawType !== 'disc' && rawType !== 'vakad') {
+        res.status(400).json({ error: 'Invalid assessment type. Expected "disc" or "vakad".' });
+        return;
+      }
+      const assessmentType: 'disc' | 'vakad' = rawType;
+
+      const safeResult =
+        assessmentType === 'disc'
+          ? sanitizeDiscProfile(body.result)
+          : sanitizeVakadResult(body.result);
+      if (!safeResult) {
+        res.status(400).json({ error: 'A non-empty assessment result string is required.' });
+        return;
+      }
+
+      const portalToken = typeof body.portal_token === 'string' ? body.portal_token.trim() : '';
+      const email = typeof body.email === 'string' ? body.email.trim() : '';
+      if (!portalToken && !email) {
+        res.status(400).json({ error: 'Either portal_token or email is required to identify the candidate.' });
+        return;
+      }
+
+      let scoresObj: Record<string, unknown> | undefined;
+      if (body.scores !== undefined && body.scores !== null) {
+        if (typeof body.scores !== 'object' || Array.isArray(body.scores)) {
+          res.status(400).json({ error: 'Field "scores" must be a JSON object when provided.' });
+          return;
+        }
+        const serializedScores = JSON.stringify(body.scores);
+        if (serializedScores.length > 16384) {
+          res.status(400).json({ error: 'Field "scores" exceeds maximum allowed payload size.' });
+          return;
+        }
+        scoresObj = body.scores as Record<string, unknown>;
+      }
+
+      let rawAnswersObj: Record<string, unknown> | undefined;
+      if (body.raw_answers !== undefined && body.raw_answers !== null) {
+        if (typeof body.raw_answers !== 'object' || Array.isArray(body.raw_answers)) {
+          res.status(400).json({ error: 'Field "raw_answers" must be a JSON object when provided.' });
+          return;
+        }
+        const serializedAnswers = JSON.stringify(body.raw_answers);
+        if (serializedAnswers.length > 16384) {
+          res.status(400).json({ error: 'Field "raw_answers" exceeds maximum allowed payload size.' });
+          return;
+        }
+        rawAnswersObj = body.raw_answers as Record<string, unknown>;
+      }
+
+      let row: Record<string, unknown> | undefined;
+      if (portalToken) {
+        row = (await db
+          .prepare('SELECT * FROM candidates WHERE portal_token = ? LIMIT 1')
+          .get(portalToken)) as Record<string, unknown> | undefined;
+      }
+      if (!row && email) {
+        row = (await db
+          .prepare('SELECT * FROM candidates WHERE LOWER(email) = LOWER(?) ORDER BY id DESC LIMIT 1')
+          .get(email)) as Record<string, unknown> | undefined;
+      }
+
+      if (!row) {
+        res.status(404).json({ error: 'No matching candidate found for the supplied portal_token or email.' });
+        return;
+      }
+
+      const candidateId = Number(row.id);
+      const nowIso = new Date().toISOString();
+      const scoresSummary = scoresObj
+        ? Object.entries(scoresObj)
+            .slice(0, 12)
+            .map(([k, v]) => `${String(k).slice(0, 24)}:${String(v).slice(0, 24)}`)
+            .join(' ')
+        : '';
+
+      const answersPayloadJson = JSON.stringify({
+        source: 'external_webhook',
+        summary: safeResult,
+        ...(scoresObj ? { scores: scoresObj } : {}),
+        ...(rawAnswersObj ? { answers: rawAnswersObj } : {}),
+        submitted_at: nowIso,
+      });
+
+      await ensureCandidateDocumentRows(candidateId);
+
+      if (assessmentType === 'disc') {
+        const discDocPayloadJson = JSON.stringify({
+          document_detected: 'DISC Personality Assessment (External Form Webhook)',
+          disc_profile_type: safeResult,
+          ...(scoresSummary ? { scores_summary: scoresSummary } : {}),
+          ...(scoresObj ? { disc_scores: scoresObj } : {}),
+          ...(rawAnswersObj ? { answers: rawAnswersObj } : {}),
+          extracted_at: nowIso,
+        });
+
+        await db
+          .prepare(`
+            UPDATE candidates
+            SET disc_profile = ?, disc_answers_json = ?, disc_submitted = 1, updated_at = datetime('now')
+            WHERE id = ?
+          `)
+          .run(safeResult, answersPayloadJson, candidateId);
+
+        await db
+          .prepare(`
+            UPDATE candidate_documents
+            SET completed = 1, not_applicable = 0, uploaded_at = datetime('now'),
+                ai_extracted_json = ?, ai_verified_status = 'VERIFIED_MATCH'
+            WHERE candidate_id = ? AND doc_type = 'DISC'
+          `)
+          .run(discDocPayloadJson, candidateId);
+      } else {
+        const vakadDocPayloadJson = JSON.stringify({
+          document_detected: 'VAKAD Learning & Communication Assessment (External Form Webhook)',
+          vakad_dominant_style: safeResult,
+          ...(scoresSummary ? { scores_summary: scoresSummary } : {}),
+          ...(scoresObj ? { vakad_scores: scoresObj } : {}),
+          ...(rawAnswersObj ? { answers: rawAnswersObj } : {}),
+          extracted_at: nowIso,
+        });
+
+        await db
+          .prepare(`
+            UPDATE candidates
+            SET vakad_result = ?, vakad_answers_json = ?, vakad_submitted = 1, updated_at = datetime('now')
+            WHERE id = ?
+          `)
+          .run(safeResult, answersPayloadJson, candidateId);
+
+        await db
+          .prepare(`
+            UPDATE candidate_documents
+            SET completed = 1, not_applicable = 0, uploaded_at = datetime('now'),
+                ai_extracted_json = ?, ai_verified_status = 'VERIFIED_MATCH'
+            WHERE candidate_id = ? AND doc_type = 'VAKAD'
+          `)
+          .run(vakadDocPayloadJson, candidateId);
+      }
+
+      const missing = await getMissingDocsForCandidate(candidateId);
+      const currentStage = Number(row.stage);
+      const nextStage = currentStage < 7 ? (missing.length === 0 ? 7 : Math.max(currentStage, 6)) : currentStage;
+      const nextStatus =
+        currentStage <= 7 ? (missing.length === 0 ? 'docs_under_review' : 'shortlisted_docs') : String(row.status);
+
+      await db
+        .prepare(`UPDATE candidates SET stage = ?, status = ?, updated_at = datetime('now') WHERE id = ?`)
+        .run(nextStage, nextStatus, candidateId);
+
+      await logAudit({
+        req,
+        actorName: `${row.full_name} (${row.email})`,
+        actorRole: 'system',
+        pageVisited: 'Assessment Result Webhook',
+        actionTaken: assessmentType === 'disc' ? 'WEBHOOK_DISC_ASSESSMENT' : 'WEBHOOK_VAKAD_ASSESSMENT',
+        targetEntity: `${row.full_name} (${row.candidate_code})`,
+        details: `Received ${assessmentType.toUpperCase()} assessment result via external webhook for ${row.full_name}: "${safeResult}"${scoresSummary ? ` (${scoresSummary})` : ''}.`,
+      });
+
+      res.json({
+        ok: true,
+        candidate_code: String(row.candidate_code),
+        type: assessmentType,
+        result: safeResult,
       });
     })
   );

@@ -1160,6 +1160,11 @@ export default function App() {
             slots={slots}
             staffUser={staffUser}
             onClose={() => setSelectedCandidateId(null)}
+            onCandidateSynced={(freshCandidate) => {
+              setCandidates((prev) =>
+                prev.map((c) => (c.id === freshCandidate.id ? freshCandidate : c))
+              );
+            }}
             onUpdated={async (updatedCandidate) => {
               if (updatedCandidate) {
                 setCandidates((prev) =>

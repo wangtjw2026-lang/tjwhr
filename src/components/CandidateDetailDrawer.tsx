@@ -32,6 +32,7 @@ import {
 import {
   bookInterviewSlotAtomically,
   deleteCandidate,
+  fetchCandidateById,
   getProtectedFileUrl,
   logWhatsAppOutreach,
   reanalyzeDocumentWithAi,
@@ -46,6 +47,8 @@ import {
   updateOfferStatus,
   uploadCandidateDocument,
 } from '../lib/apiService';
+import { calculateDiscAssessment, type DiscTrait } from '../lib/discAssessment';
+import { calculateVakadAssessment, type VakadModality } from '../lib/vakadAssessment';
 import {
   buildWhatsAppMessage,
   formatMalaysiaWhatsAppUrl,
@@ -83,6 +86,7 @@ interface CandidateDetailDrawerProps {
   staffUser: StaffUser;
   onClose: () => void;
   onUpdated: (updated?: CandidateRecord) => Promise<void> | void;
+  onCandidateSynced?: (fresh: CandidateRecord) => void;
   onNotify: (message: string) => void;
   onOpenPortalPreview: (candidate: CandidateRecord) => void;
 }
@@ -146,13 +150,58 @@ const DOC_META: Array<{
 function resolveCandidateDiscProfile(c: CandidateRecord): string {
   const direct = (c.disc_profile || '').trim();
   if (direct) return direct;
-  return (getDoc(c, 'DISC')?.ai_extracted?.disc_profile_type || '').trim();
+  const fromDoc = (getDoc(c, 'DISC')?.ai_extracted?.disc_profile_type || '').trim();
+  if (fromDoc) return fromDoc;
+  if (c.disc_answers_json && c.disc_answers_json.trim()) {
+    try {
+      const parsed = JSON.parse(c.disc_answers_json) as Record<string, unknown>;
+      if (parsed && typeof parsed === 'object') {
+        const cleaned: Record<number, DiscTrait> = {};
+        for (const [k, v] of Object.entries(parsed)) {
+          const id = Number(k);
+          const trait = String(v || '').trim().toUpperCase();
+          if (Number.isInteger(id) && (trait === 'D' || trait === 'I' || trait === 'S' || trait === 'C')) {
+            cleaned[id] = trait;
+          }
+        }
+        if (Object.keys(cleaned).length > 0) {
+          return calculateDiscAssessment(cleaned).summary;
+        }
+      }
+    } catch {
+      // Ignore malformed raw JSON
+    }
+  }
+  return '';
 }
 
 function resolveCandidateVakadResult(c: CandidateRecord): string {
   const direct = (c.vakad_result || '').trim();
   if (direct) return direct;
-  return (getDoc(c, 'VAKAD')?.ai_extracted?.vakad_dominant_style || '').trim();
+  const fromDoc = (getDoc(c, 'VAKAD')?.ai_extracted?.vakad_dominant_style || '').trim();
+  if (fromDoc) return fromDoc;
+  if (c.vakad_answers_json && c.vakad_answers_json.trim()) {
+    try {
+      const parsed = JSON.parse(c.vakad_answers_json) as Record<string, unknown>;
+      if (parsed && typeof parsed === 'object') {
+        const cleaned: Record<number, VakadModality> = {};
+        for (const [k, v] of Object.entries(parsed)) {
+          const id = Number(k);
+          const raw = String(v || '').trim();
+          const mod = raw.toUpperCase() === 'AD' ? 'Ad' : raw.toUpperCase();
+          if (Number.isInteger(id) && (mod === 'V' || mod === 'A' || mod === 'K' || mod === 'Ad')) {
+            cleaned[id] = mod;
+          }
+        }
+        if (Object.keys(cleaned).length > 0) {
+          return calculateVakadAssessment(cleaned).summary;
+        }
+      }
+    } catch {
+      // Ignore malformed raw JSON
+    }
+  }
+  return '';
 }
 
 export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
@@ -161,6 +210,7 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   staffUser,
   onClose,
   onUpdated,
+  onCandidateSynced,
   onNotify,
   onOpenPortalPreview,
 }) => {
@@ -296,6 +346,26 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [candidate.id]);
 
+  const onCandidateSyncedRef = useRef(onCandidateSynced);
+  onCandidateSyncedRef.current = onCandidateSynced;
+
+  // Fetch the latest candidate record once whenever the drawer opens for a candidate ID
+  // so newly submitted Candidate Portal DISC/VAKAD results appear immediately without manual Refresh
+  useEffect(() => {
+    let cancelled = false;
+    void fetchCandidateById(candidate.id)
+      .then((fresh) => {
+        if (cancelled) return;
+        onCandidateSyncedRef.current?.(fresh);
+      })
+      .catch(() => {
+        // Non-blocking: keep rendering currently loaded candidate record
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [candidate.id]);
+
   // Auto-populate newly submitted candidate DISC & VAKAD results & checklist completion on refresh
   // ONLY when HR is not actively typing or overriding the fields
   useEffect(() => {
@@ -351,8 +421,10 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   }, [
     candidate.id,
     candidate.disc_profile,
+    candidate.disc_answers_json,
     candidate.disc_submitted,
     candidate.vakad_result,
+    candidate.vakad_answers_json,
     candidate.vakad_submitted,
     candidate.documents,
   ]);
@@ -522,14 +594,16 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
       }));
       const trimmedDisc = discProfile.trim();
       const trimmedVakad = vakadResult.trim();
+      const discPayload = isDiscDirtyRef.current || trimmedDisc !== '' ? trimmedDisc : undefined;
+      const vakadPayload = isVakadDirtyRef.current || trimmedVakad !== '' ? trimmedVakad : undefined;
       const updated = await updateCandidateDocsChecklist(
         candidate.id,
         payload,
-        trimmedDisc,
-        trimmedVakad
+        discPayload,
+        vakadPayload
       );
-      const savedDisc = updated.disc_profile ?? trimmedDisc;
-      const savedVakad = updated.vakad_result ?? trimmedVakad;
+      const savedDisc = resolveCandidateDiscProfile(updated) || (discPayload ?? '');
+      const savedVakad = resolveCandidateVakadResult(updated) || (vakadPayload ?? '');
       isDiscDirtyRef.current = false;
       prevServerDiscRef.current = savedDisc;
       isDiscCheckDirtyRef.current = false;
@@ -1944,9 +2018,18 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                             Recorded
                           </span>
                         ) : candidate.disc_submitted ? (
-                          <span className="text-[11px] font-medium text-[#B45309]">
-                            Confirmed by candidate · Awaiting summary
-                          </span>
+                          <div className="inline-flex items-center gap-2">
+                            <span className="text-[11px] font-medium text-[#B45309]">
+                              Confirmed by candidate · Awaiting summary
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onOpenPortalPreview(candidate)}
+                              className="text-[11px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                            >
+                              Open Portal
+                            </button>
+                          </div>
                         ) : null}
                       </div>
                       {isAdmin ? (
@@ -1997,9 +2080,18 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                             Recorded
                           </span>
                         ) : candidate.vakad_submitted ? (
-                          <span className="text-[11px] font-medium text-[#B45309]">
-                            Confirmed by candidate · Awaiting summary
-                          </span>
+                          <div className="inline-flex items-center gap-2">
+                            <span className="text-[11px] font-medium text-[#B45309]">
+                              Confirmed by candidate · Awaiting summary
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => onOpenPortalPreview(candidate)}
+                              className="text-[11px] font-semibold text-[#0F766E] hover:underline cursor-pointer"
+                            >
+                              Open Portal
+                            </button>
+                          </div>
                         ) : null}
                       </div>
                       {isAdmin ? (

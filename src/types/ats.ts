@@ -255,6 +255,8 @@ export interface CandidateRecord {
   screening_remarks: string;
   disc_profile: string;
   vakad_result: string;
+  disc_answers_json?: string;
+  vakad_answers_json?: string;
   application_form_submitted: boolean;
   disc_submitted: boolean;
   vakad_submitted: boolean;

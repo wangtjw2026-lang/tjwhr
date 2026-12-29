@@ -487,6 +487,11 @@ export async function fetchCandidates(): Promise<CandidateRecord[]> {
   return data.candidates;
 }
 
+export async function fetchCandidateById(candidateId: number): Promise<CandidateRecord> {
+  const data = await apiFetch<{ candidate: CandidateRecord }>(`/api/candidates/${candidateId}`);
+  return data.candidate;
+}
+
 export async function registerCandidate(params: {
   fullName: string;
   email: string;
@@ -557,17 +562,22 @@ export async function submitScreeningDecision(
 export async function updateCandidateDocsChecklist(
   candidateId: number,
   documents: Array<{ doc_type: DocType; completed: boolean; verified: boolean; not_applicable: boolean }>,
-  disc_profile: string,
-  vakad_result = ''
+  disc_profile?: string,
+  vakad_result?: string
 ): Promise<CandidateRecord> {
+  const payload: Record<string, unknown> = {
+    actionType: 'docs_verification',
+    documents,
+  };
+  if (disc_profile !== undefined) {
+    payload.disc_profile = disc_profile;
+  }
+  if (vakad_result !== undefined) {
+    payload.vakad_result = vakad_result;
+  }
   const data = await apiFetch<{ candidate: CandidateRecord }>(`/api/candidates/${candidateId}`, {
     method: 'PATCH',
-    body: JSON.stringify({
-      actionType: 'docs_verification',
-      documents,
-      disc_profile,
-      vakad_result,
-    }),
+    body: JSON.stringify(payload),
   });
   return data.candidate;
 }
