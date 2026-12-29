@@ -145,9 +145,11 @@ export interface AiDocumentExtractionPayload {
   // DISC Assessment fields
   disc_profile_type?: string;
   key_traits_summary?: string;
+  disc_scores?: Record<string, number>;
   // VAKAD Assessment fields
   vakad_dominant_style?: string;
   scores_summary?: string;
+  vakad_scores?: Record<string, number>;
   // SPM & UEC fields
   exam_year?: string;
   school_name?: string;

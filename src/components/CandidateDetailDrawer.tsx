@@ -113,7 +113,7 @@ const DOC_META: Array<{
   {
     type: 'VAKAD',
     label: 'VAKAD Assessment',
-    requiredLabel: 'Optional · Coming Soon (Non-Blocking)',
+    requiredLabel: 'Assessment · Candidate Portal / Online Link',
     allowUpload: false,
     isOnlineForm: true,
   },
@@ -142,6 +142,18 @@ const DOC_META: Array<{
     allowUpload: true,
   },
 ];
+
+function resolveCandidateDiscProfile(c: CandidateRecord): string {
+  const direct = (c.disc_profile || '').trim();
+  if (direct) return direct;
+  return (getDoc(c, 'DISC')?.ai_extracted?.disc_profile_type || '').trim();
+}
+
+function resolveCandidateVakadResult(c: CandidateRecord): string {
+  const direct = (c.vakad_result || '').trim();
+  if (direct) return direct;
+  return (getDoc(c, 'VAKAD')?.ai_extracted?.vakad_dominant_style || '').trim();
+}
 
 export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   candidate,
@@ -179,8 +191,8 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   const [screeningRemarks, setScreeningRemarks] = useState(candidate.screening_remarks || '');
 
   // Stage 5-8 Docs & Qualification
-  const [discProfile, setDiscProfile] = useState(candidate.disc_profile || '');
-  const [vakadResult, setVakadResult] = useState(candidate.vakad_result || '');
+  const [discProfile, setDiscProfile] = useState(() => resolveCandidateDiscProfile(candidate));
+  const [vakadResult, setVakadResult] = useState(() => resolveCandidateVakadResult(candidate));
   const [checklistSavedMsg, setChecklistSavedMsg] = useState('');
   const [docFlags, setDocFlags] = useState<
     Record<DocType, { completed: boolean; verified: boolean; not_applicable: boolean }>
@@ -225,13 +237,13 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
 
   const prevCandidateIdRef = useRef<number>(candidate.id);
   const isDiscDirtyRef = useRef<boolean>(false);
-  const prevServerDiscRef = useRef<string>(candidate.disc_profile || '');
+  const prevServerDiscRef = useRef<string>(resolveCandidateDiscProfile(candidate));
   const isDiscCheckDirtyRef = useRef<boolean>(false);
   const prevServerDiscCompletedRef = useRef<boolean>(
     Boolean(candidate.disc_submitted || getDoc(candidate, 'DISC')?.completed)
   );
   const isVakadDirtyRef = useRef<boolean>(false);
-  const prevServerVakadRef = useRef<string>(candidate.vakad_result || '');
+  const prevServerVakadRef = useRef<string>(resolveCandidateVakadResult(candidate));
   const isVakadCheckDirtyRef = useRef<boolean>(false);
   const prevServerVakadCompletedRef = useRef<boolean>(
     Boolean(candidate.vakad_submitted || getDoc(candidate, 'VAKAD')?.completed)
@@ -242,22 +254,25 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
     if (prevCandidateIdRef.current === candidate.id) return;
     prevCandidateIdRef.current = candidate.id;
 
+    const resolvedDisc = resolveCandidateDiscProfile(candidate);
+    const resolvedVakad = resolveCandidateVakadResult(candidate);
+
     isDiscDirtyRef.current = false;
-    prevServerDiscRef.current = candidate.disc_profile || '';
+    prevServerDiscRef.current = resolvedDisc;
     isDiscCheckDirtyRef.current = false;
     prevServerDiscCompletedRef.current = Boolean(
       candidate.disc_submitted || getDoc(candidate, 'DISC')?.completed
     );
     isVakadDirtyRef.current = false;
-    prevServerVakadRef.current = candidate.vakad_result || '';
+    prevServerVakadRef.current = resolvedVakad;
     isVakadCheckDirtyRef.current = false;
     prevServerVakadCompletedRef.current = Boolean(
       candidate.vakad_submitted || getDoc(candidate, 'VAKAD')?.completed
     );
 
     setScreeningRemarks(candidate.screening_remarks || '');
-    setDiscProfile(candidate.disc_profile || '');
-    setVakadResult(candidate.vakad_result || '');
+    setDiscProfile(resolvedDisc);
+    setVakadResult(resolvedVakad);
     setChecklistSavedMsg('');
     setDocFlags(buildDocFlags(candidate));
     setQualRemarks(candidate.qualification_remarks || '');
@@ -286,7 +301,7 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
   useEffect(() => {
     if (prevCandidateIdRef.current !== candidate.id) return;
 
-    const serverDisc = candidate.disc_profile || '';
+    const serverDisc = resolveCandidateDiscProfile(candidate);
     if (serverDisc !== prevServerDiscRef.current) {
       prevServerDiscRef.current = serverDisc;
       if (!isDiscDirtyRef.current) {
@@ -310,7 +325,7 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
       }
     }
 
-    const serverVakad = candidate.vakad_result || '';
+    const serverVakad = resolveCandidateVakadResult(candidate);
     if (serverVakad !== prevServerVakadRef.current) {
       prevServerVakadRef.current = serverVakad;
       if (!isVakadDirtyRef.current) {
@@ -557,6 +572,9 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
       if (docType === 'DISC' && updated.disc_profile) {
         setDiscProfile((prev) => (prev.trim() ? prev : updated.disc_profile));
       }
+      if (docType === 'VAKAD' && updated.vakad_result) {
+        setVakadResult((prev) => (prev.trim() ? prev : updated.vakad_result));
+      }
       await onUpdated(updated);
       const scannedDoc = updated.documents.find((d) => d.doc_type === docType);
       if (scannedDoc?.ai_verified_status === 'AI_FAILED') {
@@ -582,6 +600,9 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
       setDocFlags(buildDocFlags(updated));
       if (doc.doc_type === 'DISC' && updated.disc_profile) {
         setDiscProfile(updated.disc_profile);
+      }
+      if (doc.doc_type === 'VAKAD' && updated.vakad_result) {
+        setVakadResult(updated.vakad_result);
       }
       await onUpdated(updated);
       const refreshedDoc = updated.documents.find((d) => d.id === doc.id);
@@ -1898,16 +1919,36 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                 </table>
               </div>
 
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div className="flex-1 min-w-[220px] space-y-3">
+              {(() => {
+                const discDoc = getDoc(candidate, 'DISC');
+                const vakadDoc = getDoc(candidate, 'VAKAD');
+                const resolvedDiscDisplay = resolveCandidateDiscProfile(candidate);
+                const resolvedVakadDisplay = resolveCandidateVakadResult(candidate);
+                const discScoreSummary = discDoc?.ai_extracted?.scores_summary || '';
+                const vakadScoreSummary = vakadDoc?.ai_extracted?.scores_summary || '';
+
+                return (
+                  <div className="rounded-lg border border-[#E2E8F0] bg-[#FAFBFC] p-4 space-y-3.5">
+                    {/* 1. DISC Personality Profile Result */}
                     <div>
-                      <label
-                        htmlFor="disc-profile-result"
-                        className="block text-xs font-semibold text-[#334155] mb-1"
-                      >
-                        DISC Personality Profile Result
-                      </label>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <label
+                          htmlFor="disc-profile-result"
+                          className="block text-xs font-semibold text-[#334155]"
+                        >
+                          DISC Personality Profile Result
+                        </label>
+                        {resolvedDiscDisplay ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0F766E]">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Recorded
+                          </span>
+                        ) : candidate.disc_submitted ? (
+                          <span className="text-[11px] font-medium text-[#B45309]">
+                            Confirmed by candidate · Awaiting summary
+                          </span>
+                        ) : null}
+                      </div>
                       {isAdmin ? (
                         <input
                           id="disc-profile-result"
@@ -1930,19 +1971,37 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                           className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 focus:outline-none"
                         />
                       ) : (
-                        <div className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#334155]">
-                          {candidate.disc_profile || 'Not recorded yet'}
+                        <div className="rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-[#334155]">
+                          {resolvedDiscDisplay || 'Not recorded yet'}
                         </div>
+                      )}
+                      {discScoreSummary && (
+                        <p className="mt-1 font-mono text-[11px] text-[#64748B]">
+                          DISC Breakdown: {discScoreSummary}
+                        </p>
                       )}
                     </div>
 
+                    {/* 2. VAKAD Assessment Result (directly below DISC Personality Profile Result) */}
                     <div>
-                      <label
-                        htmlFor="vakad-assessment-result"
-                        className="block text-xs font-semibold text-[#334155] mb-1"
-                      >
-                        VAKAD Assessment Result
-                      </label>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <label
+                          htmlFor="vakad-assessment-result"
+                          className="block text-xs font-semibold text-[#334155]"
+                        >
+                          VAKAD Assessment Result
+                        </label>
+                        {resolvedVakadDisplay ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0F766E]">
+                            <CheckCircle2 className="h-3 w-3" />
+                            Recorded
+                          </span>
+                        ) : candidate.vakad_submitted ? (
+                          <span className="text-[11px] font-medium text-[#B45309]">
+                            Confirmed by candidate · Awaiting summary
+                          </span>
+                        ) : null}
+                      </div>
                       {isAdmin ? (
                         <input
                           id="vakad-assessment-result"
@@ -1965,32 +2024,40 @@ export const CandidateDetailDrawer: React.FC<CandidateDetailDrawerProps> = ({
                           className="w-full rounded-md border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-[#0F172A] focus:border-[#0F766E] focus:ring-2 focus:ring-[#0F766E]/15 focus:outline-none"
                         />
                       ) : (
-                        <div className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#334155]">
-                          {candidate.vakad_result || 'Not recorded yet'}
+                        <div className="rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-[#334155]">
+                          {resolvedVakadDisplay || 'Not recorded yet'}
                         </div>
                       )}
+                      {vakadScoreSummary && (
+                        <p className="mt-1 font-mono text-[11px] text-[#64748B]">
+                          VAKAD Breakdown: {vakadScoreSummary}
+                        </p>
+                      )}
                     </div>
-                  </div>
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleSaveChecklist}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-50 cursor-pointer"
-                    >
-                      <ClipboardCheck className="h-3.5 w-3.5" />
-                      {busy ? 'Saving...' : 'Save Checklist Verification'}
-                    </button>
-                  )}
-                </div>
 
-                {checklistSavedMsg && (
-                  <div className="flex items-center gap-1.5 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-xs font-medium text-[#15803D]">
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                    <span>{checklistSavedMsg}</span>
+                    {isAdmin && (
+                      <div className="flex items-center justify-end pt-1">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={handleSaveChecklist}
+                          className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E293B] disabled:opacity-50 cursor-pointer"
+                        >
+                          <ClipboardCheck className="h-3.5 w-3.5" />
+                          {busy ? 'Saving...' : 'Save Checklist Verification'}
+                        </button>
+                      </div>
+                    )}
+
+                    {checklistSavedMsg && (
+                      <div className="flex items-center gap-1.5 rounded-md border border-[#BBF7D0] bg-[#F0FDF4] px-3 py-2 text-xs font-medium text-[#15803D]">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                        <span>{checklistSavedMsg}</span>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                );
+              })()}
 
               {/* Stage 8 Qualification */}
               <div className="border border-[#E2E8F0] rounded-lg p-4 bg-[#FAFBFC] space-y-3">

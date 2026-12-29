@@ -2110,7 +2110,7 @@ async function runAndPersistDocumentExtraction(params: {
         `).run(score || candRow.ai_score, summary || candRow.ai_summary, params.candidateId);
       }
     } else if (params.docType === 'DISC') {
-      const extractedDisc = String(result.data.disc_profile_type || '').trim();
+      const extractedDisc = sanitizeDiscProfile(result.data.disc_profile_type || '');
       if (extractedDisc) {
         const candRow = await db
           .prepare('SELECT disc_profile FROM candidates WHERE id = ?')
@@ -2118,6 +2118,19 @@ async function runAndPersistDocumentExtraction(params: {
         if (candRow && (!candRow.disc_profile || params.isReanalysis)) {
           await db.prepare(`UPDATE candidates SET disc_profile = ?, updated_at = datetime('now') WHERE id = ?`).run(
             extractedDisc,
+            params.candidateId
+          );
+        }
+      }
+    } else if (params.docType === 'VAKAD') {
+      const extractedVakad = sanitizeVakadResult(result.data.vakad_dominant_style || '');
+      if (extractedVakad) {
+        const candRow = await db
+          .prepare('SELECT vakad_result FROM candidates WHERE id = ?')
+          .get<{ vakad_result: string }>(params.candidateId);
+        if (candRow && (!candRow.vakad_result || params.isReanalysis)) {
+          await db.prepare(`UPDATE candidates SET vakad_result = ?, updated_at = datetime('now') WHERE id = ?`).run(
+            extractedVakad,
             params.candidateId
           );
         }
@@ -2484,6 +2497,82 @@ function requireRole(...allowedRoles: StaffRole[]) {
 // =============================================================================
 // HYDRATION HELPERS
 // =============================================================================
+function deriveDiscSummaryFromRaw(raw: unknown): string {
+  if (!raw) return '';
+  let record: Record<string, unknown> | null = null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        record = parsed as Record<string, unknown>;
+      }
+    } catch {
+      return '';
+    }
+  } else if (typeof raw === 'object' && !Array.isArray(raw)) {
+    record = raw as Record<string, unknown>;
+  }
+  if (!record) return '';
+  const answersSource =
+    record.answers && typeof record.answers === 'object' && !Array.isArray(record.answers)
+      ? (record.answers as Record<string, unknown>)
+      : record;
+  const validAnswers: Record<number, DiscTrait> = {};
+  let answeredCount = 0;
+  for (const q of DISC_QUESTIONS) {
+    const choice = answersSource[String(q.id)];
+    if (isValidDiscTrait(choice)) {
+      validAnswers[q.id] = choice;
+      answeredCount += 1;
+    }
+  }
+  if (answeredCount > 0) {
+    return sanitizeDiscProfile(calculateDiscAssessment(validAnswers).summary);
+  }
+  const direct = record.disc_profile_type ?? record.summary ?? record.disc_profile;
+  return typeof direct === 'string' ? sanitizeDiscProfile(direct) : '';
+}
+
+function deriveVakadSummaryFromRaw(raw: unknown): string {
+  if (!raw) return '';
+  let record: Record<string, unknown> | null = null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        record = parsed as Record<string, unknown>;
+      }
+    } catch {
+      return '';
+    }
+  } else if (typeof raw === 'object' && !Array.isArray(raw)) {
+    record = raw as Record<string, unknown>;
+  }
+  if (!record) return '';
+  const answersSource =
+    record.answers && typeof record.answers === 'object' && !Array.isArray(record.answers)
+      ? (record.answers as Record<string, unknown>)
+      : record;
+  const validAnswers: Record<number, VakadModality> = {};
+  let answeredCount = 0;
+  for (const q of VAKAD_QUESTIONS) {
+    const choice = answersSource[String(q.id)];
+    if (isValidVakadModality(choice)) {
+      validAnswers[q.id] = choice;
+      answeredCount += 1;
+    }
+  }
+  if (answeredCount > 0) {
+    return sanitizeVakadResult(calculateVakadAssessment(validAnswers).summary);
+  }
+  const direct = record.vakad_dominant_style ?? record.summary ?? record.vakad_result;
+  return typeof direct === 'string' ? sanitizeVakadResult(direct) : '';
+}
+
 function buildHydratedCandidate(
   row: Record<string, unknown>,
   docs: Array<Record<string, unknown>>,
@@ -2512,62 +2601,103 @@ function buildHydratedCandidate(
   const discSubmitted = Boolean(Number(row.disc_submitted) || Number(discDoc?.completed));
   const vakadSubmitted = Boolean(Number(row.vakad_submitted) || Number(vakadDoc?.completed));
 
+  const hydratedDocuments = docs.map((d) => {
+    const rawAiJson = String(d.ai_extracted_json || '');
+    const aiStatus = String(d.ai_verified_status || '') as AiDocumentVerificationStatus;
+    const docType = String(d.doc_type);
+    let parsedAi: Record<string, unknown> | null = null;
+    if (rawAiJson) {
+      try {
+        const obj = JSON.parse(rawAiJson);
+        if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+          parsedAi = obj as Record<string, unknown>;
+        }
+      } catch {
+        parsedAi = null;
+      }
+    }
+
+    // Candidate portal receives detected document type + name match status + candidate's own DISC/VAKAD breakdown (keep academic grades/CGPA/HR notes private)
+    const safeAiExtracted =
+      parsedAi && isCandidatePortal
+        ? {
+            document_detected:
+              typeof parsedAi.document_detected === 'string' ? parsedAi.document_detected : undefined,
+            candidate_name_on_doc:
+              typeof parsedAi.candidate_name_on_doc === 'string' ? parsedAi.candidate_name_on_doc : undefined,
+            name_matches_candidate:
+              typeof parsedAi.name_matches_candidate === 'boolean'
+                ? parsedAi.name_matches_candidate
+                : undefined,
+            error: typeof parsedAi.error === 'string' ? parsedAi.error : undefined,
+            ...(docType === 'DISC'
+              ? {
+                  disc_profile_type:
+                    typeof parsedAi.disc_profile_type === 'string' ? parsedAi.disc_profile_type : undefined,
+                  key_traits_summary:
+                    typeof parsedAi.key_traits_summary === 'string' ? parsedAi.key_traits_summary : undefined,
+                  disc_scores:
+                    parsedAi.disc_scores && typeof parsedAi.disc_scores === 'object'
+                      ? (parsedAi.disc_scores as Record<string, number>)
+                      : undefined,
+                }
+              : {}),
+            ...(docType === 'VAKAD'
+              ? {
+                  vakad_dominant_style:
+                    typeof parsedAi.vakad_dominant_style === 'string'
+                      ? parsedAi.vakad_dominant_style
+                      : undefined,
+                  scores_summary:
+                    typeof parsedAi.scores_summary === 'string' ? parsedAi.scores_summary : undefined,
+                  key_traits_summary:
+                    typeof parsedAi.key_traits_summary === 'string' ? parsedAi.key_traits_summary : undefined,
+                  vakad_scores:
+                    parsedAi.vakad_scores && typeof parsedAi.vakad_scores === 'object'
+                      ? (parsedAi.vakad_scores as Record<string, number>)
+                      : undefined,
+                }
+              : {}),
+          }
+        : parsedAi;
+
+    return {
+      id: Number(d.id),
+      candidate_id: Number(d.candidate_id),
+      doc_type: docType,
+      completed: Boolean(d.completed),
+      verified: Boolean(d.verified),
+      not_applicable: Boolean(d.not_applicable),
+      file_name: String(d.file_name || ''),
+      file_path: String(d.file_path || ''),
+      uploaded_at: String(d.uploaded_at || ''),
+      ai_extracted_json: isCandidatePortal ? '' : rawAiJson,
+      ai_verified_status: aiStatus,
+      ai_extracted: safeAiExtracted,
+    };
+  });
+
+  const resolvedDiscProfile =
+    sanitizeDiscProfile(row.disc_profile) ||
+    deriveDiscSummaryFromRaw(row.disc_answers_json) ||
+    deriveDiscSummaryFromRaw(discDoc?.ai_extracted_json);
+
+  const resolvedVakadResult =
+    sanitizeVakadResult(row.vakad_result) ||
+    deriveVakadSummaryFromRaw(row.vakad_answers_json) ||
+    deriveVakadSummaryFromRaw(vakadDoc?.ai_extracted_json);
+
   return {
     ...row,
-    disc_profile: String(row.disc_profile || ''),
-    vakad_result: String(row.vakad_result || ''),
+    disc_profile: resolvedDiscProfile,
+    vakad_result: resolvedVakadResult,
     application_form_submitted: applicationFormSubmitted,
     disc_submitted: discSubmitted,
     vakad_submitted: vakadSubmitted,
     portal_url: portalUrl,
     form_links: getFormLinksConfig(),
     skills,
-    documents: docs.map((d) => {
-      const rawAiJson = String(d.ai_extracted_json || '');
-      const aiStatus = String(d.ai_verified_status || '') as AiDocumentVerificationStatus;
-      let parsedAi: Record<string, unknown> | null = null;
-      if (rawAiJson) {
-        try {
-          const obj = JSON.parse(rawAiJson);
-          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
-            parsedAi = obj as Record<string, unknown>;
-          }
-        } catch {
-          parsedAi = null;
-        }
-      }
-
-      // Candidate portal only receives detected document type + name match status (keep grades/CGPA/HR notes private)
-      const safeAiExtracted =
-        parsedAi && isCandidatePortal
-          ? {
-              document_detected:
-                typeof parsedAi.document_detected === 'string' ? parsedAi.document_detected : undefined,
-              candidate_name_on_doc:
-                typeof parsedAi.candidate_name_on_doc === 'string' ? parsedAi.candidate_name_on_doc : undefined,
-              name_matches_candidate:
-                typeof parsedAi.name_matches_candidate === 'boolean'
-                  ? parsedAi.name_matches_candidate
-                  : undefined,
-              error: typeof parsedAi.error === 'string' ? parsedAi.error : undefined,
-            }
-          : parsedAi;
-
-      return {
-        id: Number(d.id),
-        candidate_id: Number(d.candidate_id),
-        doc_type: String(d.doc_type),
-        completed: Boolean(d.completed),
-        verified: Boolean(d.verified),
-        not_applicable: Boolean(d.not_applicable),
-        file_name: String(d.file_name || ''),
-        file_path: String(d.file_path || ''),
-        uploaded_at: String(d.uploaded_at || ''),
-        ai_extracted_json: isCandidatePortal ? '' : rawAiJson,
-        ai_verified_status: aiStatus,
-        ai_extracted: safeAiExtracted,
-      };
-    }),
+    documents: hydratedDocuments,
     active_booking: bookingRow
       ? {
           id: Number(bookingRow.id),
@@ -4619,6 +4749,7 @@ async function startServer() {
     '/api/candidates',
     requireAuth,
     asyncHandler(async (req: AuthedRequest, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
       const rows = (await db
         .prepare('SELECT * FROM candidates ORDER BY applied_date DESC, id DESC')
         .all()) as Array<Record<string, unknown>>;
@@ -4632,6 +4763,7 @@ async function startServer() {
     '/api/candidates/:id',
     requireAuth,
     asyncHandler(async (req: AuthedRequest, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
       const id = Number(req.params.id);
       const row = (await db.prepare('SELECT * FROM candidates WHERE id = ?').get(id)) as
         | Record<string, unknown>
@@ -6045,6 +6177,7 @@ async function startServer() {
   app.get(
     '/api/portal/:token',
     asyncHandler(async (req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
       const token = String(req.params.token || '').trim();
       const row = (await db.prepare('SELECT * FROM candidates WHERE portal_token = ?').get(token)) as
         | Record<string, unknown>
@@ -6209,32 +6342,47 @@ async function startServer() {
         const hasAppForm = typeof req.body?.application_form_submitted === 'boolean';
         const hasDisc = typeof req.body?.disc_submitted === 'boolean';
         const hasVakad = typeof req.body?.vakad_submitted === 'boolean';
+        const hasDiscProfileStr = typeof req.body?.disc_profile === 'string';
+        const hasVakadResultStr = typeof req.body?.vakad_result === 'string';
 
-        if (!hasAppForm && !hasDisc && !hasVakad) {
-          res.status(400).json({ error: 'No valid online form submission flag provided.' });
+        if (!hasAppForm && !hasDisc && !hasVakad && !hasDiscProfileStr && !hasVakadResultStr) {
+          res.status(400).json({ error: 'No valid online form submission flag or assessment result provided.' });
           return;
         }
 
         await ensureCandidateDocumentRows(candidateId);
+
+        const suppliedDiscProfile = hasDiscProfileStr ? sanitizeDiscProfile(req.body.disc_profile) : '';
+        const suppliedVakadResult = hasVakadResultStr ? sanitizeVakadResult(req.body.vakad_result) : '';
 
         const nextAppForm = hasAppForm
           ? req.body.application_form_submitted
             ? 1
             : 0
           : Number(row.application_form_submitted || 0);
-        const nextDisc = hasDisc ? (req.body.disc_submitted ? 1 : 0) : Number(row.disc_submitted || 0);
-        const nextVakad = hasVakad ? (req.body.vakad_submitted ? 1 : 0) : Number(row.vakad_submitted || 0);
-        const suppliedDiscProfile =
-          hasDisc && nextDisc === 1 && typeof req.body?.disc_profile === 'string'
-            ? sanitizeDiscProfile(req.body.disc_profile)
-            : '';
-        const suppliedVakadResult =
-          hasVakad && nextVakad === 1 && typeof req.body?.vakad_result === 'string'
-            ? sanitizeVakadResult(req.body.vakad_result)
-            : '';
+        const nextDisc = hasDisc
+          ? req.body.disc_submitted
+            ? 1
+            : 0
+          : suppliedDiscProfile
+            ? 1
+            : Number(row.disc_submitted || 0);
+        const nextVakad = hasVakad
+          ? req.body.vakad_submitted
+            ? 1
+            : 0
+          : suppliedVakadResult
+            ? 1
+            : Number(row.vakad_submitted || 0);
 
-        const nextDiscProfile = suppliedDiscProfile || String(row.disc_profile || '');
-        const nextVakadResult = suppliedVakadResult || String(row.vakad_result || '');
+        const nextDiscProfile =
+          nextDisc === 1 && suppliedDiscProfile
+            ? suppliedDiscProfile
+            : sanitizeDiscProfile(row.disc_profile || '');
+        const nextVakadResult =
+          nextVakad === 1 && suppliedVakadResult
+            ? suppliedVakadResult
+            : sanitizeVakadResult(row.vakad_result || '');
 
         await db
           .prepare(`
@@ -6253,23 +6401,59 @@ async function startServer() {
             `)
             .run(nextAppForm, nextAppForm, candidateId);
         }
-        if (hasDisc) {
-          await db
-            .prepare(`
-              UPDATE candidate_documents
-              SET completed = ?, not_applicable = 0, uploaded_at = CASE WHEN ? = 1 THEN datetime('now') ELSE uploaded_at END
-              WHERE candidate_id = ? AND doc_type = 'DISC'
-            `)
-            .run(nextDisc, nextDisc, candidateId);
+        if (hasDisc || suppliedDiscProfile) {
+          const discDocMeta = suppliedDiscProfile
+            ? JSON.stringify({
+                document_detected: 'DISC Personality Assessment (Candidate Portal)',
+                disc_profile_type: suppliedDiscProfile,
+                extracted_at: new Date().toISOString(),
+              })
+            : null;
+          if (discDocMeta) {
+            await db
+              .prepare(`
+                UPDATE candidate_documents
+                SET completed = ?, not_applicable = 0, uploaded_at = datetime('now'),
+                    ai_extracted_json = ?, ai_verified_status = 'VERIFIED_MATCH'
+                WHERE candidate_id = ? AND doc_type = 'DISC'
+              `)
+              .run(nextDisc, discDocMeta, candidateId);
+          } else {
+            await db
+              .prepare(`
+                UPDATE candidate_documents
+                SET completed = ?, not_applicable = 0, uploaded_at = CASE WHEN ? = 1 THEN datetime('now') ELSE uploaded_at END
+                WHERE candidate_id = ? AND doc_type = 'DISC'
+              `)
+              .run(nextDisc, nextDisc, candidateId);
+          }
         }
-        if (hasVakad) {
-          await db
-            .prepare(`
-              UPDATE candidate_documents
-              SET completed = ?, not_applicable = 0, uploaded_at = CASE WHEN ? = 1 THEN datetime('now') ELSE uploaded_at END
-              WHERE candidate_id = ? AND doc_type = 'VAKAD'
-            `)
-            .run(nextVakad, nextVakad, candidateId);
+        if (hasVakad || suppliedVakadResult) {
+          const vakadDocMeta = suppliedVakadResult
+            ? JSON.stringify({
+                document_detected: 'VAKAD Learning & Communication Assessment (Candidate Portal)',
+                vakad_dominant_style: suppliedVakadResult,
+                extracted_at: new Date().toISOString(),
+              })
+            : null;
+          if (vakadDocMeta) {
+            await db
+              .prepare(`
+                UPDATE candidate_documents
+                SET completed = ?, not_applicable = 0, uploaded_at = datetime('now'),
+                    ai_extracted_json = ?, ai_verified_status = 'VERIFIED_MATCH'
+                WHERE candidate_id = ? AND doc_type = 'VAKAD'
+              `)
+              .run(nextVakad, vakadDocMeta, candidateId);
+          } else {
+            await db
+              .prepare(`
+                UPDATE candidate_documents
+                SET completed = ?, not_applicable = 0, uploaded_at = CASE WHEN ? = 1 THEN datetime('now') ELSE uploaded_at END
+                WHERE candidate_id = ? AND doc_type = 'VAKAD'
+              `)
+              .run(nextVakad, nextVakad, candidateId);
+          }
         }
 
         const missing = await getMissingDocsForCandidate(candidateId);
@@ -6284,14 +6468,14 @@ async function startServer() {
 
         const changedParts: string[] = [];
         if (hasAppForm) changedParts.push(`Application Form: ${nextAppForm ? 'Submitted' : 'Pending'}`);
-        if (hasDisc) {
+        if (hasDisc || suppliedDiscProfile) {
           changedParts.push(
             `DISC Assessment: ${nextDisc ? 'Completed' : 'Pending'}${
               suppliedDiscProfile ? ` (${suppliedDiscProfile})` : ''
             }`
           );
         }
-        if (hasVakad) {
+        if (hasVakad || suppliedVakadResult) {
           changedParts.push(
             `VAKAD Assessment: ${nextVakad ? 'Completed' : 'Pending'}${
               suppliedVakadResult ? ` (${suppliedVakadResult})` : ''
@@ -6309,7 +6493,7 @@ async function startServer() {
           details: `Candidate ${row.full_name} updated online form completion via self-service portal (${changedParts.join(', ')}).`,
         });
       }
-      // Action A3: Built-in Candidate Portal DISC Assessment Submission (auto-calculates & saves DISC profile + marks DISC completed)
+      // Action A3: Built-in Candidate Portal DISC Assessment Submission (auto-calculates & saves DISC profile + raw answers + marks DISC completed)
       else if (action === 'submit_disc_test') {
         const rawAnswers = req.body?.answers;
         if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) {
@@ -6331,24 +6515,41 @@ async function startServer() {
 
         const discResult = calculateDiscAssessment(validatedAnswers);
         const safeSummary = sanitizeDiscProfile(discResult.summary);
+        const scoreBreakdown = `D:${discResult.percentages.D}% I:${discResult.percentages.I}% S:${discResult.percentages.S}% C:${discResult.percentages.C}%`;
+        const answersPayloadJson = JSON.stringify({
+          answers: validatedAnswers,
+          summary: safeSummary,
+          percentages: discResult.percentages,
+          submitted_at: new Date().toISOString(),
+        });
+        const discDocPayloadJson = JSON.stringify({
+          document_detected: 'DISC Personality Assessment (Candidate Portal)',
+          disc_profile_type: safeSummary,
+          key_traits_summary: discResult.strengths,
+          scores_summary: scoreBreakdown,
+          disc_scores: discResult.percentages,
+          answers: validatedAnswers,
+          extracted_at: new Date().toISOString(),
+        });
 
         await ensureCandidateDocumentRows(candidateId);
 
         await db
           .prepare(`
             UPDATE candidates
-            SET disc_profile = ?, disc_submitted = 1, updated_at = datetime('now')
+            SET disc_profile = ?, disc_answers_json = ?, disc_submitted = 1, updated_at = datetime('now')
             WHERE id = ?
           `)
-          .run(safeSummary, candidateId);
+          .run(safeSummary, answersPayloadJson, candidateId);
 
         await db
           .prepare(`
             UPDATE candidate_documents
-            SET completed = 1, not_applicable = 0, uploaded_at = datetime('now')
+            SET completed = 1, not_applicable = 0, uploaded_at = datetime('now'),
+                ai_extracted_json = ?, ai_verified_status = 'VERIFIED_MATCH'
             WHERE candidate_id = ? AND doc_type = 'DISC'
           `)
-          .run(candidateId);
+          .run(discDocPayloadJson, candidateId);
 
         const missing = await getMissingDocsForCandidate(candidateId);
         const currentStage = Number(row.stage);
@@ -6360,8 +6561,6 @@ async function startServer() {
           .prepare(`UPDATE candidates SET stage = ?, status = ?, updated_at = datetime('now') WHERE id = ?`)
           .run(nextStage, nextStatus, candidateId);
 
-        const scoreBreakdown = `D:${discResult.percentages.D}% I:${discResult.percentages.I}% S:${discResult.percentages.S}% C:${discResult.percentages.C}%`;
-
         await logAudit({
           req,
           actorName: `${row.full_name} (${row.email})`,
@@ -6372,7 +6571,7 @@ async function startServer() {
           details: `Candidate ${row.full_name} completed the DISC assessment via self-service portal. Calculated profile: "${safeSummary}" (${scoreBreakdown}). DISC checklist item automatically marked completed.`,
         });
       }
-      // Action A4: Built-in Candidate Portal VAKAD Assessment Submission (auto-calculates & saves VAKAD result + marks VAKAD completed)
+      // Action A4: Built-in Candidate Portal VAKAD Assessment Submission (auto-calculates & saves VAKAD result + raw answers + marks VAKAD completed)
       else if (action === 'submit_vakad_test') {
         const rawAnswers = req.body?.answers;
         if (!rawAnswers || typeof rawAnswers !== 'object' || Array.isArray(rawAnswers)) {
@@ -6394,24 +6593,41 @@ async function startServer() {
 
         const vakadAssessment = calculateVakadAssessment(validatedAnswers);
         const safeSummary = sanitizeVakadResult(vakadAssessment.summary);
+        const scoreBreakdown = `V:${vakadAssessment.percentages.V}% A:${vakadAssessment.percentages.A}% K:${vakadAssessment.percentages.K}% Ad:${vakadAssessment.percentages.Ad}%`;
+        const answersPayloadJson = JSON.stringify({
+          answers: validatedAnswers,
+          summary: safeSummary,
+          percentages: vakadAssessment.percentages,
+          submitted_at: new Date().toISOString(),
+        });
+        const vakadDocPayloadJson = JSON.stringify({
+          document_detected: 'VAKAD Learning & Communication Assessment (Candidate Portal)',
+          vakad_dominant_style: safeSummary,
+          key_traits_summary: vakadAssessment.strengths,
+          scores_summary: scoreBreakdown,
+          vakad_scores: vakadAssessment.percentages,
+          answers: validatedAnswers,
+          extracted_at: new Date().toISOString(),
+        });
 
         await ensureCandidateDocumentRows(candidateId);
 
         await db
           .prepare(`
             UPDATE candidates
-            SET vakad_result = ?, vakad_submitted = 1, updated_at = datetime('now')
+            SET vakad_result = ?, vakad_answers_json = ?, vakad_submitted = 1, updated_at = datetime('now')
             WHERE id = ?
           `)
-          .run(safeSummary, candidateId);
+          .run(safeSummary, answersPayloadJson, candidateId);
 
         await db
           .prepare(`
             UPDATE candidate_documents
-            SET completed = 1, not_applicable = 0, uploaded_at = datetime('now')
+            SET completed = 1, not_applicable = 0, uploaded_at = datetime('now'),
+                ai_extracted_json = ?, ai_verified_status = 'VERIFIED_MATCH'
             WHERE candidate_id = ? AND doc_type = 'VAKAD'
           `)
-          .run(candidateId);
+          .run(vakadDocPayloadJson, candidateId);
 
         const missing = await getMissingDocsForCandidate(candidateId);
         const currentStage = Number(row.stage);
@@ -6422,8 +6638,6 @@ async function startServer() {
         await db
           .prepare(`UPDATE candidates SET stage = ?, status = ?, updated_at = datetime('now') WHERE id = ?`)
           .run(nextStage, nextStatus, candidateId);
-
-        const scoreBreakdown = `V:${vakadAssessment.percentages.V}% A:${vakadAssessment.percentages.A}% K:${vakadAssessment.percentages.K}% Ad:${vakadAssessment.percentages.Ad}%`;
 
         await logAudit({
           req,

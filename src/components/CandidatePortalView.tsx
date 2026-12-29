@@ -138,6 +138,11 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
   const [submittingVakad, setSubmittingVakad] = useState(false);
   const [lastVakadResult, setLastVakadResult] = useState<VakadAssessmentResult | null>(null);
 
+  // External form fallback result entry (for candidates who completed an external Google Form or ticked the checkbox directly)
+  const [manualDiscInput, setManualDiscInput] = useState('');
+  const [manualVakadInput, setManualVakadInput] = useState('');
+  const [savingManualResult, setSavingManualResult] = useState<'disc' | 'vakad' | null>(null);
+
   useEffect(() => {
     if (!isStandalone || typeof document === 'undefined') return;
     const prevTitle = document.title;
@@ -193,6 +198,8 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
     setVakadStepIndex(0);
     setVakadAnswers({});
     setLastVakadResult(null);
+    setManualDiscInput('');
+    setManualVakadInput('');
     void loadPortal(selectedToken);
   }, [selectedToken]);
 
@@ -227,32 +234,6 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
       setError(err instanceof Error ? err.message : 'Upload failed.');
     } finally {
       setUploadingType(null);
-    }
-  };
-
-  const handleToggleFormSubmitted = async (
-    field: 'application_form_submitted' | 'disc_submitted' | 'vakad_submitted',
-    checked: boolean,
-    label: string
-  ) => {
-    if (!selectedToken || !canInteract) return;
-    setSavingFormKey(field);
-    setError('');
-    setSuccessMsg('');
-    try {
-      const data = await portalUpdateFormSubmissions(selectedToken, { [field]: checked });
-      setPortalCandidate(data.candidate);
-      setAvailableSlots(data.availableSlots);
-      await onRefreshWorkspace?.();
-      notify(
-        checked
-          ? `Confirmed completion of ${label}.`
-          : `Marked ${label} as pending.`
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : `Failed to save ${label} status.`);
-    } finally {
-      setSavingFormKey(null);
     }
   };
 
@@ -335,6 +316,100 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
       setError(err instanceof Error ? err.message : 'Failed to submit VAKAD assessment.');
     } finally {
       setSubmittingVakad(false);
+    }
+  };
+
+  const handleToggleFormSubmitted = async (
+    field: 'application_form_submitted' | 'disc_submitted' | 'vakad_submitted',
+    checked: boolean,
+    label: string
+  ) => {
+    if (!selectedToken || !canInteract) return;
+    // If candidate already answered all built-in questions and ticks the checkbox, compute & submit their answers directly!
+    if (field === 'disc_submitted' && checked && allDiscAnswered) {
+      await handleSubmitDiscTest();
+      return;
+    }
+    if (field === 'vakad_submitted' && checked && allVakadAnswered) {
+      await handleSubmitVakadTest();
+      return;
+    }
+
+    setSavingFormKey(field);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const payload: {
+        application_form_submitted?: boolean;
+        disc_submitted?: boolean;
+        vakad_submitted?: boolean;
+        disc_profile?: string;
+        vakad_result?: string;
+      } = { [field]: checked };
+
+      if (field === 'disc_submitted' && checked && manualDiscInput.trim()) {
+        payload.disc_profile = manualDiscInput.trim();
+      }
+      if (field === 'vakad_submitted' && checked && manualVakadInput.trim()) {
+        payload.vakad_result = manualVakadInput.trim();
+      }
+
+      const data = await portalUpdateFormSubmissions(selectedToken, payload);
+      setPortalCandidate(data.candidate);
+      setAvailableSlots(data.availableSlots);
+      await onRefreshWorkspace?.();
+      notify(
+        checked
+          ? `Confirmed completion of ${label}.`
+          : `Marked ${label} as pending.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Failed to save ${label} status.`);
+    } finally {
+      setSavingFormKey(null);
+    }
+  };
+
+  const handleSaveManualAssessmentResult = async (kind: 'disc' | 'vakad') => {
+    if (!selectedToken || !canInteract) return;
+    const rawValue = kind === 'disc' ? manualDiscInput.trim() : manualVakadInput.trim();
+    if (!rawValue) {
+      setError(
+        kind === 'disc'
+          ? 'Please enter your DISC profile result or take the built-in DISC test above.'
+          : 'Please enter your VAKAD assessment result or take the built-in VAKAD test above.'
+      );
+      return;
+    }
+
+    setSavingManualResult(kind);
+    setError('');
+    setSuccessMsg('');
+    try {
+      const data = await portalUpdateFormSubmissions(
+        selectedToken,
+        kind === 'disc'
+          ? { disc_submitted: true, disc_profile: rawValue }
+          : { vakad_submitted: true, vakad_result: rawValue }
+      );
+      setPortalCandidate(data.candidate);
+      setAvailableSlots(data.availableSlots);
+      if (kind === 'disc') setManualDiscInput('');
+      else setManualVakadInput('');
+      await onRefreshWorkspace?.();
+      notify(
+        kind === 'disc'
+          ? `Saved your DISC Personality Profile (${data.candidate.disc_profile || rawValue}) to your application record.`
+          : `Saved your VAKAD Assessment Result (${data.candidate.vakad_result || rawValue}) to your application record.`
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : `Failed to save ${kind === 'disc' ? 'DISC' : 'VAKAD'} result.`
+      );
+    } finally {
+      setSavingManualResult(null);
     }
   };
 
@@ -656,42 +731,83 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
                       </div>
 
                       {/* Recorded DISC Profile Summary */}
-                      {portalCandidate.disc_profile && (
-                        <div className="rounded-md border border-[#99F6E4] bg-[#F0FDFA] px-3.5 py-2.5 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
-                              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                              <span>Calculated DISC Profile:</span>
-                              <span className="font-bold text-[#0F172A]">{portalCandidate.disc_profile}</span>
-                            </div>
-                            <span className="text-[11px] font-medium text-[#0F766E]">
-                              Saved to your recruitment record
-                            </span>
-                          </div>
-                          {lastDiscResult && (
-                            <div className="space-y-1.5 pt-1 border-t border-[#CCFBF1]">
-                              <p className="text-[11px] text-[#334155] leading-relaxed">
-                                {lastDiscResult.strengths}
-                              </p>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
-                                {(['D', 'I', 'S', 'C'] as DiscTrait[]).map((trait) => (
-                                  <div
-                                    key={trait}
-                                    className="rounded border border-[#CCFBF1] bg-white px-2.5 py-1.5 text-[11px]"
-                                  >
-                                    <div className="font-semibold text-[#0F172A]">
-                                      {DISC_TRAIT_META[trait].shortLabel}
-                                    </div>
-                                    <div className="font-mono text-xs font-bold text-[#0F766E]">
-                                      {lastDiscResult.percentages[trait]}%
-                                    </div>
-                                  </div>
-                                ))}
+                      {portalCandidate.disc_profile ? (() => {
+                        const savedScores =
+                          lastDiscResult?.percentages ||
+                          (discDoc?.ai_extracted?.disc_scores as Record<DiscTrait, number> | undefined);
+                        const savedStrengths =
+                          lastDiscResult?.strengths || discDoc?.ai_extracted?.key_traits_summary;
+
+                        return (
+                          <div className="rounded-md border border-[#99F6E4] bg-[#F0FDFA] px-3.5 py-2.5 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
+                                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                                <span>Calculated DISC Profile:</span>
+                                <span className="font-bold text-[#0F172A]">{portalCandidate.disc_profile}</span>
                               </div>
+                              <span className="text-[11px] font-medium text-[#0F766E]">
+                                Saved to your recruitment record
+                              </span>
                             </div>
-                          )}
+                            {(savedStrengths || savedScores) && (
+                              <div className="space-y-1.5 pt-1 border-t border-[#CCFBF1]">
+                                {savedStrengths && (
+                                  <p className="text-[11px] text-[#334155] leading-relaxed">
+                                    {savedStrengths}
+                                  </p>
+                                )}
+                                {savedScores && (
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+                                    {(['D', 'I', 'S', 'C'] as DiscTrait[]).map((trait) => (
+                                      <div
+                                        key={trait}
+                                        className="rounded border border-[#CCFBF1] bg-white px-2.5 py-1.5 text-[11px]"
+                                      >
+                                        <div className="font-semibold text-[#0F172A]">
+                                          {DISC_TRAIT_META[trait].shortLabel}
+                                        </div>
+                                        <div className="font-mono text-xs font-bold text-[#0F766E]">
+                                          {savedScores[trait] ?? 0}%
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })() : discSubmitted && canInteract && !discTestOpen ? (
+                        <div className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 space-y-2">
+                          <div className="text-[11px] text-[#92400E] leading-relaxed">
+                            <strong className="font-semibold">Profile result not recorded yet.</strong> Click{' '}
+                            <strong className="font-semibold">Start DISC Test</strong> above to calculate and auto-save your DISC profile, or record your external DISC result below:
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="text"
+                              value={manualDiscInput}
+                              onChange={(e) => setManualDiscInput(e.target.value)}
+                              placeholder="e.g., High D / C — Analytical Driver"
+                              className="flex-1 min-w-[200px] rounded-md border border-[#FCD34D] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={savingManualResult === 'disc' || !manualDiscInput.trim()}
+                              onClick={() => void handleSaveManualAssessmentResult('disc')}
+                              className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50 cursor-pointer"
+                            >
+                              {savingManualResult === 'disc' ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Check className="h-3.5 w-3.5" />
+                              )}
+                              Save DISC Result
+                            </button>
+                          </div>
                         </div>
-                      )}
+                      ) : null}
 
                       {/* Interactive Built-In DISC Assessment Panel */}
                       {discTestOpen && canInteract && (() => {
@@ -909,42 +1025,83 @@ export const CandidatePortalView: React.FC<CandidatePortalViewProps> = ({
                       </div>
 
                       {/* Recorded VAKAD Profile Summary */}
-                      {portalCandidate.vakad_result && (
-                        <div className="rounded-md border border-[#99F6E4] bg-[#F0FDFA] px-3.5 py-2.5 space-y-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
-                              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                              <span>Calculated VAKAD Profile:</span>
-                              <span className="font-bold text-[#0F172A]">{portalCandidate.vakad_result}</span>
-                            </div>
-                            <span className="text-[11px] font-medium text-[#0F766E]">
-                              Saved to your recruitment record
-                            </span>
-                          </div>
-                          {lastVakadResult && (
-                            <div className="space-y-1.5 pt-1 border-t border-[#CCFBF1]">
-                              <p className="text-[11px] text-[#334155] leading-relaxed">
-                                {lastVakadResult.strengths}
-                              </p>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
-                                {(['V', 'A', 'K', 'Ad'] as VakadModality[]).map((mod) => (
-                                  <div
-                                    key={mod}
-                                    className="rounded border border-[#CCFBF1] bg-white px-2.5 py-1.5 text-[11px]"
-                                  >
-                                    <div className="font-semibold text-[#0F172A]">
-                                      {VAKAD_MODALITY_META[mod].shortLabel}
-                                    </div>
-                                    <div className="font-mono text-xs font-bold text-[#0F766E]">
-                                      {lastVakadResult.percentages[mod]}%
-                                    </div>
-                                  </div>
-                                ))}
+                      {portalCandidate.vakad_result ? (() => {
+                        const savedScores =
+                          lastVakadResult?.percentages ||
+                          (vakadDoc?.ai_extracted?.vakad_scores as Record<VakadModality, number> | undefined);
+                        const savedStrengths =
+                          lastVakadResult?.strengths || vakadDoc?.ai_extracted?.key_traits_summary;
+
+                        return (
+                          <div className="rounded-md border border-[#99F6E4] bg-[#F0FDFA] px-3.5 py-2.5 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
+                                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                                <span>Calculated VAKAD Profile:</span>
+                                <span className="font-bold text-[#0F172A]">{portalCandidate.vakad_result}</span>
                               </div>
+                              <span className="text-[11px] font-medium text-[#0F766E]">
+                                Saved to your recruitment record
+                              </span>
                             </div>
-                          )}
+                            {(savedStrengths || savedScores) && (
+                              <div className="space-y-1.5 pt-1 border-t border-[#CCFBF1]">
+                                {savedStrengths && (
+                                  <p className="text-[11px] text-[#334155] leading-relaxed">
+                                    {savedStrengths}
+                                  </p>
+                                )}
+                                {savedScores && (
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-0.5">
+                                    {(['V', 'A', 'K', 'Ad'] as VakadModality[]).map((mod) => (
+                                      <div
+                                        key={mod}
+                                        className="rounded border border-[#CCFBF1] bg-white px-2.5 py-1.5 text-[11px]"
+                                      >
+                                        <div className="font-semibold text-[#0F172A]">
+                                          {VAKAD_MODALITY_META[mod].shortLabel}
+                                        </div>
+                                        <div className="font-mono text-xs font-bold text-[#0F766E]">
+                                          {savedScores[mod] ?? 0}%
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })() : vakadSubmitted && canInteract && !vakadTestOpen ? (
+                        <div className="rounded-md border border-[#FDE68A] bg-[#FFFBEB] px-3.5 py-2.5 space-y-2">
+                          <div className="text-[11px] text-[#92400E] leading-relaxed">
+                            <strong className="font-semibold">VAKAD result not recorded yet.</strong> Click{' '}
+                            <strong className="font-semibold">Start VAKAD Test</strong> above to calculate and auto-save your VAKAD profile, or enter your result below:
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="text"
+                              value={manualVakadInput}
+                              onChange={(e) => setManualVakadInput(e.target.value)}
+                              placeholder="e.g., Visual / Kinesthetic — Hands-on Learner"
+                              className="flex-1 min-w-[200px] rounded-md border border-[#FCD34D] bg-white px-3 py-1.5 text-xs text-[#0F172A] focus:border-[#0F766E] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={savingManualResult === 'vakad' || !manualVakadInput.trim()}
+                              onClick={() => void handleSaveManualAssessmentResult('vakad')}
+                              className="inline-flex items-center gap-1.5 rounded-md bg-[#0F766E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#115E59] disabled:opacity-50 cursor-pointer"
+                            >
+                              {savingManualResult === 'vakad' ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Check className="h-3.5 w-3.5" />
+                              )}
+                              Save VAKAD Result
+                            </button>
+                          </div>
                         </div>
-                      )}
+                      ) : null}
 
                       {/* Interactive Built-In VAKAD Assessment Panel */}
                       {vakadTestOpen && canInteract && (() => {

@@ -3,6 +3,20 @@ import { createClient, type Client, type InValue, type Row, type Transaction } f
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import {
+  calculateDiscAssessment,
+  DISC_QUESTIONS,
+  isValidDiscTrait,
+  sanitizeDiscProfile,
+  type DiscTrait,
+} from '../lib/discAssessment.ts';
+import {
+  calculateVakadAssessment,
+  isValidVakadModality,
+  sanitizeVakadResult,
+  VAKAD_QUESTIONS,
+  type VakadModality,
+} from '../lib/vakadAssessment.ts';
 
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
@@ -604,6 +618,12 @@ async function ensureCandidatesFormSubmissionColumns(): Promise<void> {
   if (!colNames.has('vakad_result')) {
     await db.exec(`ALTER TABLE candidates ADD COLUMN vakad_result TEXT NOT NULL DEFAULT ''`);
   }
+  if (!colNames.has('disc_answers_json')) {
+    await db.exec(`ALTER TABLE candidates ADD COLUMN disc_answers_json TEXT NOT NULL DEFAULT ''`);
+  }
+  if (!colNames.has('vakad_answers_json')) {
+    await db.exec(`ALTER TABLE candidates ADD COLUMN vakad_answers_json TEXT NOT NULL DEFAULT ''`);
+  }
 
   if (addedAny) {
     // Backfill submission flags from existing candidate_documents rows
@@ -631,6 +651,150 @@ async function ensureCandidatesFormSubmissionColumns(): Promise<void> {
         WHERE doc_type = 'VAKAD' AND (completed = 1 OR verified = 1)
       )
     `);
+  }
+}
+
+function tryComputeDiscSummaryFromJson(rawJson: unknown): string {
+  const str = String(rawJson ?? '').trim();
+  if (!str) return '';
+  try {
+    const parsed = JSON.parse(str);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return '';
+    const record = parsed as Record<string, unknown>;
+    const answersObj =
+      record.answers && typeof record.answers === 'object' && !Array.isArray(record.answers)
+        ? (record.answers as Record<string, unknown>)
+        : record;
+    const valid: Record<number, DiscTrait> = {};
+    let count = 0;
+    for (const q of DISC_QUESTIONS) {
+      const val = answersObj[String(q.id)];
+      if (isValidDiscTrait(val)) {
+        valid[q.id] = val;
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      return sanitizeDiscProfile(calculateDiscAssessment(valid).summary);
+    }
+    const direct = record.disc_profile_type ?? record.summary ?? record.disc_profile;
+    return typeof direct === 'string' ? sanitizeDiscProfile(direct) : '';
+  } catch {
+    return '';
+  }
+}
+
+function tryComputeVakadSummaryFromJson(rawJson: unknown): string {
+  const str = String(rawJson ?? '').trim();
+  if (!str) return '';
+  try {
+    const parsed = JSON.parse(str);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return '';
+    const record = parsed as Record<string, unknown>;
+    const answersObj =
+      record.answers && typeof record.answers === 'object' && !Array.isArray(record.answers)
+        ? (record.answers as Record<string, unknown>)
+        : record;
+    const valid: Record<number, VakadModality> = {};
+    let count = 0;
+    for (const q of VAKAD_QUESTIONS) {
+      const val = answersObj[String(q.id)];
+      if (isValidVakadModality(val)) {
+        valid[q.id] = val;
+        count += 1;
+      }
+    }
+    if (count > 0) {
+      return sanitizeVakadResult(calculateVakadAssessment(valid).summary);
+    }
+    const direct = record.vakad_dominant_style ?? record.summary ?? record.vakad_result;
+    return typeof direct === 'string' ? sanitizeVakadResult(direct) : '';
+  } catch {
+    return '';
+  }
+}
+
+async function backfillCandidateAssessmentSummaries(): Promise<void> {
+  const candidates = await db
+    .prepare(
+      `SELECT id, candidate_code, disc_profile, vakad_result, disc_answers_json, vakad_answers_json
+       FROM candidates
+       WHERE disc_profile = '' OR vakad_result = ''`
+    )
+    .all<{
+      id: number;
+      candidate_code: string;
+      disc_profile: string;
+      vakad_result: string;
+      disc_answers_json: string;
+      vakad_answers_json: string;
+    }>();
+
+  if (candidates.length === 0) return;
+
+  const docs = await db
+    .prepare(
+      `SELECT candidate_id, doc_type, ai_extracted_json
+       FROM candidate_documents
+       WHERE doc_type IN ('DISC', 'VAKAD') AND ai_extracted_json != ''`
+    )
+    .all<{ candidate_id: number; doc_type: string; ai_extracted_json: string }>();
+
+  const docJsonByKey = new Map<string, string>();
+  for (const d of docs) {
+    docJsonByKey.set(`${d.candidate_id}:${d.doc_type}`, String(d.ai_extracted_json || ''));
+  }
+
+  const auditRows = await db
+    .prepare(
+      `SELECT action_taken, target_entity, details
+       FROM audit_logs
+       WHERE action_taken IN ('SUBMIT_DISC_ASSESSMENT', 'SUBMIT_VAKAD_ASSESSMENT')
+       ORDER BY id DESC`
+    )
+    .all<{ action_taken: string; target_entity: string; details: string }>();
+
+  for (const c of candidates) {
+    let nextDisc = sanitizeDiscProfile(c.disc_profile);
+    let nextVakad = sanitizeVakadResult(c.vakad_result);
+
+    if (!nextDisc) {
+      nextDisc =
+        tryComputeDiscSummaryFromJson(c.disc_answers_json) ||
+        tryComputeDiscSummaryFromJson(docJsonByKey.get(`${c.id}:DISC`));
+
+      if (!nextDisc && c.candidate_code) {
+        const logMatch = auditRows.find(
+          (r) => r.action_taken === 'SUBMIT_DISC_ASSESSMENT' && r.target_entity.includes(c.candidate_code)
+        );
+        const extracted = logMatch?.details.match(/Calculated profile:\s*"([^"]+)"/i)?.[1];
+        if (extracted) {
+          nextDisc = sanitizeDiscProfile(extracted);
+        }
+      }
+    }
+
+    if (!nextVakad) {
+      nextVakad =
+        tryComputeVakadSummaryFromJson(c.vakad_answers_json) ||
+        tryComputeVakadSummaryFromJson(docJsonByKey.get(`${c.id}:VAKAD`));
+
+      if (!nextVakad && c.candidate_code) {
+        const logMatch = auditRows.find(
+          (r) => r.action_taken === 'SUBMIT_VAKAD_ASSESSMENT' && r.target_entity.includes(c.candidate_code)
+        );
+        const extracted = logMatch?.details.match(/Calculated profile:\s*"([^"]+)"/i)?.[1];
+        if (extracted) {
+          nextVakad = sanitizeVakadResult(extracted);
+        }
+      }
+    }
+
+    if (nextDisc !== sanitizeDiscProfile(c.disc_profile) || nextVakad !== sanitizeVakadResult(c.vakad_result)) {
+      await db
+        .prepare(`UPDATE candidates SET disc_profile = ?, vakad_result = ?, updated_at = datetime('now') WHERE id = ?`)
+        .run(nextDisc, nextVakad, c.id);
+    }
   }
 }
 
@@ -688,6 +852,8 @@ export function initializeDatabase(): Promise<void> {
         screening_remarks TEXT NOT NULL DEFAULT '',
         disc_profile TEXT NOT NULL DEFAULT '',
         vakad_result TEXT NOT NULL DEFAULT '',
+        disc_answers_json TEXT NOT NULL DEFAULT '',
+        vakad_answers_json TEXT NOT NULL DEFAULT '',
         application_form_submitted INTEGER NOT NULL DEFAULT 0,
         disc_submitted INTEGER NOT NULL DEFAULT 0,
         vakad_submitted INTEGER NOT NULL DEFAULT 0,
@@ -816,6 +982,7 @@ export function initializeDatabase(): Promise<void> {
     await ensureCandidateDocumentsSchemaAndTypes();
     await ensureEmailLogsDeliveryColumns();
     await ensureImmutableAuditLogsTable();
+    await backfillCandidateAssessmentSummaries();
   })().catch((err) => {
     initPromise = null;
     throw err;
